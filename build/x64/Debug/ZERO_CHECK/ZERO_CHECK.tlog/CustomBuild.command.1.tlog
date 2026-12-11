@@ -1,0 +1,10 @@
+^C:\USERS\MAX\DESKTOP\PROTO ENGINE\BUILD\CMAKEFILES\FB7844E4C96F60DC5E52A57E97CE9FF8\GENERATE.STAMP.RULE
+setlocal
+"C:\Program Files\CMake\bin\cmake.exe" "-SC:/Users/Max/Desktop/Proto Engine" "-BC:/Users/Max/Desktop/Proto Engine/build" --check-stamp-list CMakeFiles/generate.stamp.list --vs-solution-file "C:/Users/Max/Desktop/Proto Engine/build/ProtoEngine.sln"
+if %errorlevel% neq 0 goto :cmEnd
+:cmEnd
+endlocal & call :cmErrorLevel %errorlevel% & goto :cmDone
+:cmErrorLevel
+exit /b %1
+:cmDone
+if %errorlevel% neq 0 goto :VCEnd

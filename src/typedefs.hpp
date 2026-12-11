@@ -1,0 +1,51 @@
+#pragma once
+#include <cmath>
+
+struct Vector2D {
+    float x;
+    float y;
+
+    float magnitude() {
+        return std::sqrt(x*x + y*y);
+    }
+
+    Vector2D normalized() {
+        float mag = std::sqrt(x*x + y*y);
+        Vector2D norm = {x/mag, y/mag};
+        return norm;
+    }
+
+    Vector2D rotate(float rotationRadians) {
+        return {x * std::cos(rotationRadians) - y * std::sin(rotationRadians), 
+            x * std::sin(rotationRadians) + y * std::cos(rotationRadians)};
+    }
+
+    float findDistance(Vector2D a, Vector2D b) {
+    return std::sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
+}
+};
+
+struct objectRenderData {
+    int id;
+    Vector2D position;
+    int sprite;
+    int currentAnimation;
+    int currentFrame;
+};
+
+struct FrameData {
+    uint16_t currentFrame = 0;
+    uint16_t currentAnimation = 0;
+    bool readyToQueueNextFrame = true;
+};
+
+struct spriteData {
+    Vector2D frameSize;
+    char path[64];
+    int animationLengths[24];
+    bool looping[24];
+};
+
+struct ConnectionPacket {
+    int sprite;
+};
