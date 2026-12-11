@@ -1,4 +1,0 @@
-C:/Users/Max/Desktop/Proto Engine/build/CMakeFiles/server.dir
-C:/Users/Max/Desktop/Proto Engine/build/CMakeFiles/client.dir
-C:/Users/Max/Desktop/Proto Engine/build/CMakeFiles/ALL_BUILD.dir
-C:/Users/Max/Desktop/Proto Engine/build/CMakeFiles/ZERO_CHECK.dir
