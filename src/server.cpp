@@ -47,17 +47,27 @@ int64_t MSToNS(float seconds) {
 void changeFrame(Event e) {
     int id = e.raiserID;
     FrameData& info = props.GetProperty<FrameData>(PropertyType::FrameInfo, id);
-    int texture = props.GetProperty<int>(PropertyType::Sprite, id);
-    bool loops = spriteMap.at(texture).looping[info.currentAnimation];
+    int animSprite = props.GetProperty<int>(PropertyType::Sprite, id);
+    bool loops = spriteMap.at(animSprite).looping[info.currentAnimation];
     // update current frame
     info.currentFrame = (info.currentFrame + 1);
     if (loops) {
-        info.currentFrame = info.currentFrame % spriteMap.at(id).animationLengths[info.currentAnimation];
+        info.currentFrame = info.currentFrame % spriteMap.at(animSprite).animationLengths[info.currentAnimation];
     } else {
         if (info.currentFrame >= spriteMap.at(id).animationLengths[info.currentAnimation]) {
             info.currentFrame = spriteMap.at(id).animationLengths[info.currentAnimation] - 1;
         }
     }
+    info.readyToQueueNextFrame = true;
+}
+
+void changeAnimation(Event e) {
+    int id = e.raiserID;
+    FrameData& info = props.GetProperty<FrameData>(PropertyType::FrameInfo, id);
+    int newAnim = std::get<int>(e.parameters["New Animation"]);
+    info.currentAnimation = newAnim;
+    info.currentFrame = 0;
+    info.readyToQueueNextFrame = true;
 }
 
 void playerPhysicsUpdate(Event e) {
@@ -112,16 +122,17 @@ int readplayerConnectionData(void * message) {
     std::vector<subscriptionData> eSubData;
     eSubData.push_back({"AnimateEvent", changeFrame});
     eSubData.push_back({"PhysicsEvent", playerPhysicsUpdate});
-    FrameData frameInfo = {};
     std::vector<std::pair<PropertyType, PropertyValue>> vals;
         vals.emplace_back(std::pair{PropertyType::Position, Vector2D{screenResWidth / 2, screenResHeight / 2}});
         vals.emplace_back(std::pair{PropertyType::PrevPosition, Vector2D{screenResWidth / 2, screenResHeight / 2}});
         vals.emplace_back(std::pair{PropertyType::Velocity, Vector2D{0, 0}});
         vals.emplace_back(std::pair{PropertyType::Acceleration, Vector2D{0, 0}});
-        vals.emplace_back(std::pair{PropertyType::Size, 
+        vals.emplace_back(std::pair{PropertyType::SpriteSize, 
             Vector2D{(float)spriteMap.at(cPack->sprite).frameSize.x, (float)spriteMap.at(cPack->sprite).frameSize.y}});
+        vals.emplace_back(std::pair{PropertyType::WorldSize, 
+            Vector2D{(float)spriteMap.at(cPack->sprite).frameSize.x / 4, (float)spriteMap.at(cPack->sprite).frameSize.y / 4}});
         vals.emplace_back(std::pair{PropertyType::Sprite, cPack->sprite});
-        vals.emplace_back(std::pair{PropertyType::FrameInfo, frameInfo});
+        vals.emplace_back(std::pair{PropertyType::FrameInfo, FrameData{}});
         vals.emplace_back(std::pair{PropertyType::FrameRate, 12});
         vals.emplace_back(std::pair{PropertyType::Team, 1});
         vals.emplace_back(std::pair{PropertyType::Health, 10});
@@ -144,6 +155,7 @@ int createObjectRenderList(objectRenderData * renderArray) {
             renderArray[renderArrayIdx] = objectRenderData {
                 ID,
                 props.GetProperty<Vector2D>(PropertyType::Position, ID),
+                props.GetProperty<Vector2D>(PropertyType::WorldSize, ID),
                 props.GetProperty<int>(PropertyType::Sprite, ID)
             };
             if (props.PropertyMapContains(PropertyType::FrameInfo, ID)) {
@@ -166,13 +178,14 @@ void update(double dt) {
     int length = 0;
     const int* animRegistry = props.GetRegistryPointer(PropertyType::Animated, &length);
     for (int i = 0; i < length; i++) {
-        FrameData info = props.GetProperty<FrameData>(PropertyType::FrameInfo, i);
+        FrameData& info = props.GetProperty<FrameData>(PropertyType::FrameInfo, i);
         if (animRegistry[i] >= 0 && info.readyToQueueNextFrame) {
             int rate = props.GetProperty<int>(PropertyType::FrameRate, i);
             std::vector<eventPacket> eventProperties;
             eventProperties.emplace_back(eventPacket{"Delta Time", dt});
             eventManager.queueEvent(Event("AnimateEvent", animRegistry[i], 2, eventProperties.data(), 
-                global.getTime() + secondsToNS(1.0f / rate)));
+                global.getTime() + secondsToNS(1.0 / rate)));
+            info.readyToQueueNextFrame = false;
         }
     }
     const int* updateRegistry = props.GetRegistryPointer(PropertyType::Updates, &length);
@@ -257,7 +270,7 @@ void physicsProcess(double dt) {
 
 void physicsWorker() {
     Physics Physics;
-    Physics::setGravity(-50.0);
+    Physics::setGravity(0.0);
     uint64_t acc = 0;
     while (running) {
         // Start timer
@@ -296,7 +309,7 @@ void eventWorker() {
                 return objectsWaitingOnDeletion.empty();
             });
             activeThreads++;
-            eventManager.processEvents();
+            eventManager.processEvents(global.getTime());
             acc = 0;
             activeThreads--;
             threadsInactive.notify_all();

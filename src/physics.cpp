@@ -49,9 +49,9 @@ void Physics::collisionProcess(Properties& props, EventManager& eManager) {
                 for (const auto& [otherID, otherPropVal] : posMap) {
                     //if the elements are not the same and their collision boxes intersect
                     Vector2D otherPos = std::get<Vector2D>(*otherPropVal);
-                    Vector2D iSize = props.GetProperty<Vector2D>(PropertyType::Size, ID);
-                    if (props.PropertyMapContains(PropertyType::Size, otherID)) {
-                        Vector2D jSize = props.GetProperty<Vector2D>(PropertyType::Size, otherID);
+                    Vector2D iSize = props.GetProperty<Vector2D>(PropertyType::WorldSize, ID);
+                    if (props.PropertyMapContains(PropertyType::WorldSize, otherID)) {
+                        Vector2D jSize = props.GetProperty<Vector2D>(PropertyType::WorldSize, otherID);
                         if (ID != otherID && collisionCheck(pos, otherPos, iSize, jSize)) {
                             // call the collide function in both entities
                             eventPacket eP = {"Other ID", otherID};

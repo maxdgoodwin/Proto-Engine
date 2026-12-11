@@ -31,7 +31,7 @@ public:
 
     void unsubscribeHandler(int id, std::string eventName);
 
-    void processEvents();
+    void processEvents(uint64_t time);
 
 private:
     std::unordered_map<std::string, std::map<int, Handler>> listeners;

@@ -28,6 +28,7 @@ struct Vector2D {
 struct objectRenderData {
     int id;
     Vector2D position;
+    Vector2D size;
     int sprite;
     int currentAnimation;
     int currentFrame;

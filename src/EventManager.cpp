@@ -60,7 +60,7 @@ void EventManager::unsubscribeHandler(int id, std::string eventName) {
     listeners[eventName].erase(id);
 }
 
-void EventManager::processEvents() {
+void EventManager::processEvents(uint64_t time) {
     //empty all events queued from the last frame
     deferredMtx.lock();
     while (!deferredEventQueue.empty()) {
@@ -77,7 +77,7 @@ void EventManager::processEvents() {
         if (eventQueue.size() > 0) {
             Event e = eventQueue.top();
             eventQueue.pop(); // Remove it
-            if(!(e.timeNS > SDL_GetTicksNS())){
+            if(!(e.timeNS > time)){
                 auto it = listeners.find(e.name);
                 if (it != listeners.end()) {
                     auto a = it->second;

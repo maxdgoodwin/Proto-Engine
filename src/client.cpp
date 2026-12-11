@@ -31,21 +31,24 @@ void renderEntities(SDL_Renderer * renderer, objectRenderData *renderArray, int 
                 auto sprite = renderArray[i].sprite;
                 auto currAni = renderArray[i].currentAnimation;
                 auto currFrame = renderArray[i].currentFrame;
-                float w = spriteMap[sprite].frameSize.x;
-                float h = spriteMap[sprite].frameSize.y;
+                float spriteW = spriteMap[sprite].frameSize.x;
+                float spriteH = spriteMap[sprite].frameSize.y;
+                float worldW = renderArray[i].size.x;
+                float worldH = renderArray[i].size.y;
+                
                 std::string path = spriteMap[sprite].path;
                 SDL_FRect srcRect = { /* x(position), y(position), width, height */ 
-                    (float)(currFrame * w), // current frame we are on
-                    (float)(currAni * h), // current animation we are on
-                    (float)w, 
-                    (float)h 
+                    (float)(currFrame * spriteW), // current frame we are on
+                    (float)(currAni * spriteH), // current animation we are on
+                    (float)spriteW, 
+                    (float)spriteH 
                 };
 
                 SDL_FRect dstRect = { /* x(position), y(position), width, height */ 
                     pos.x, // where is the sprite position in the window
                     pos.y, 
-                    (float)w, 
-                    (float)h 
+                    (float)worldW, 
+                    (float)worldH 
                 };
                 if(!textureMap.count(sprite) > 0) {
                     textureMap[sprite] = IMG_LoadTexture(renderer, path.c_str());
@@ -67,21 +70,23 @@ void renderEntities(SDL_Renderer * renderer, objectRenderData *renderArray, int 
     auto sprite = renderArray[clientIdx].sprite;
     auto currAni = renderArray[clientIdx].currentAnimation;
     auto currFrame = renderArray[clientIdx].currentFrame;
-    float w = spriteMap[sprite].frameSize.x;
-    float h = spriteMap[sprite].frameSize.y;
+    float spriteW = spriteMap[sprite].frameSize.x;
+    float spriteH = spriteMap[sprite].frameSize.y;
+    float worldW = renderArray[clientIdx].size.x;
+    float worldH = renderArray[clientIdx].size.y;
     std::string path = spriteMap[sprite].path;
     SDL_FRect srcRect = { /* x(position), y(position), width, height */ 
-        (float)(currFrame * w), // current frame we are on
-        (float)(currAni * h), // current animation we are on
-        (float)w, 
-        (float)h 
+        (float)(currFrame * spriteW), // current frame we are on
+        (float)(currAni * spriteH), // current animation we are on
+        (float)spriteW, 
+        (float)spriteH 
     };
 
     SDL_FRect dstRect = { /* x(position), y(position), width, height */ 
         pos.x, // where is the sprite position in the window
         pos.y, 
-        (float)w, 
-        (float)h 
+        (float)worldW, 
+        (float)worldH 
     };
     if(!textureMap.count(sprite) > 0) {
         textureMap[sprite] = IMG_LoadTexture(renderer, path.c_str());

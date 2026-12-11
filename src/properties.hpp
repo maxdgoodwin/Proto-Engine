@@ -31,7 +31,10 @@ enum PropertyType {
     Acceleration, // stores a Vector2D representing the acceleration of an object
 
     // VECTOR2D
-    Size, // stores a Vector2D of width then height
+    WorldSize, // stores a Vector2D of width then height for the space an object occupies in the world
+
+    // VECTOR2D
+    SpriteSize, // stores a Vector2D of width then height for the size of a sprite's frame
 
     // BOOL
     PhysicsReactive, //stat that tracks if an object reacts to physics
