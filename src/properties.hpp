@@ -7,6 +7,11 @@
 #include <map>
 #include "CustomAllocator.hpp"
 
+enum ColliderShape {
+    Circle,
+    Square
+};
+
 using PropertyValue = std::variant<
     bool,
     int,
@@ -14,7 +19,8 @@ using PropertyValue = std::variant<
     bool *,
     double,
     Vector2D,
-    FrameData
+    FrameData,
+    ColliderShape
 >;
 
 enum PropertyType {
@@ -65,6 +71,9 @@ enum PropertyType {
 
     // INT
     Sprite,
+
+    // COLLIDER SHAPE
+    CollisionShape,
 
     // Add any entries above this, its a dummy value to reflect how many possible property types there are
     NumberOfProperties

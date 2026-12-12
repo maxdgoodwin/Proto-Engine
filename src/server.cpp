@@ -54,8 +54,8 @@ void changeFrame(Event e) {
     if (loops) {
         info.currentFrame = info.currentFrame % spriteMap.at(animSprite).animationLengths[info.currentAnimation];
     } else {
-        if (info.currentFrame >= spriteMap.at(id).animationLengths[info.currentAnimation]) {
-            info.currentFrame = spriteMap.at(id).animationLengths[info.currentAnimation] - 1;
+        if (info.currentFrame >= spriteMap.at(animSprite).animationLengths[info.currentAnimation]) {
+            info.currentFrame = spriteMap.at(animSprite).animationLengths[info.currentAnimation] - 1;
         }
     }
     info.readyToQueueNextFrame = true;
@@ -233,14 +233,16 @@ void update(double dt) {
     int length = 0;
     const int* animRegistry = props.GetRegistryPointer(PropertyType::Animated, &length);
     for (int i = 0; i < length; i++) {
-        FrameData& info = props.GetProperty<FrameData>(PropertyType::FrameInfo, i);
-        if (animRegistry[i] >= 0 && info.readyToQueueNextFrame) {
-            int rate = props.GetProperty<int>(PropertyType::FrameRate, i);
-            std::vector<eventPacket> eventProperties;
-            eventProperties.emplace_back(eventPacket{"Delta Time", dt});
-            eventManager.queueEvent(Event("AnimateEvent", animRegistry[i], 2, eventProperties.data(), 
-                global.getTime() + secondsToNS(1.0 / rate)));
-            info.readyToQueueNextFrame = false;
+        if (animRegistry[i] >= 0) {
+            FrameData& info = props.GetProperty<FrameData>(PropertyType::FrameInfo, animRegistry[i]);
+            if (info.readyToQueueNextFrame) {
+                int rate = props.GetProperty<int>(PropertyType::FrameRate, animRegistry[i]);
+                std::vector<eventPacket> eventProperties;
+                eventProperties.emplace_back(eventPacket{"Delta Time", dt});
+                eventManager.queueEvent(Event("AnimateEvent", animRegistry[i], 2, eventProperties.data(), 
+                    global.getTime() + secondsToNS(1.0 / rate)));
+                info.readyToQueueNextFrame = false;
+            }
         }
     }
     const int* updateRegistry = props.GetRegistryPointer(PropertyType::Updates, &length);
@@ -253,64 +255,59 @@ void update(double dt) {
 }
 
 void clientWorker(zmq::context_t& context, int portNumber, int id) {
-    // create new port dedicated to this worker from portNumber
     zmq::socket_t responder(context, zmq::socket_type::rep);
     responder.set(zmq::sockopt::rcvtimeo, 1000);
+    responder.set(zmq::sockopt::linger, 0);
     std::string port = "tcp://*:" + std::to_string(portNumber);
-    // bind to the port
     responder.bind(port);
     std::cout << "player " << id << " joined on port " << portNumber << std::endl;
-    
-    bool connected = true;
-    uint64_t acc = 0;
-    while (connected) {
-        // Start timer
-        //std::cout << "client started" << std::endl;
-        uint64_t start = SDL_GetTicksNS();
-        if (acc >= MSToNS(clientMessageInterval)) {
+
+    while (running) {
+        zmq::message_t message;
+        auto recv = responder.recv(message, zmq::recv_flags::none);
+        if (!recv) {
+            std::cout << "client " << id << " timed out (disconnected)" << std::endl;
+            break;
+        }
+
+        inputPacket* clientMessage = static_cast<inputPacket*>(message.data());
+        if (!clientMessage->flag) {
+            std::cout << "client " << id << " sent disconnect flag" << std::endl;
+            break;
+        }
+
+        zmq::message_t reply;
+        {
             std::unique_lock<std::mutex> lock(mtx);
             deletedObjects.wait(lock, [] {
                 return objectsWaitingOnDeletion.empty();
             });
             activeThreads++;
-            // receive input info from the client
-            zmq::message_t message;
-            auto recv = responder.recv(message, zmq::recv_flags::none);
-            if(!recv) {
-                break;
-            }
-            inputPacket* clientMessage = static_cast<inputPacket*>(message.data());
-            if (clientMessage->flag) {
-                // read the input data from the client (needs mutex because it accesses the map)
-                readInputPacket(reinterpret_cast<Event *>(clientMessage + 1), clientMessage->eventListLength, id);
-                // create the message for all entity info in the map
-                int length = props.GetPropertyMapSize(PropertyType::Sprite);
-                zmq::message_t reply(sizeof(int32_t) + sizeof(objectRenderData) * length);
-                int32_t *messageLength = reinterpret_cast<int32_t *>(reply.data());
-                // place this into a list (needs mutex because it accesses the map)
-                messageLength[0] = createObjectRenderList(reinterpret_cast<objectRenderData *>(messageLength + 1));
-                // send the entity info to the client
-                responder.send(reply, zmq::send_flags::none);
-            }
-            else {
-                //disconnection message
-                //remove the entity from the map and stuff
-                connected = false;
-            }
-            acc -= MSToNS(clientMessageInterval);
+
+            readInputPacket(reinterpret_cast<Event*>(clientMessage + 1), clientMessage->eventListLength, id);
+
+            int length = props.GetPropertyMapSize(PropertyType::Sprite);
+            reply.rebuild(sizeof(int32_t) + sizeof(objectRenderData) * length);
+            int32_t* messageLength = reinterpret_cast<int32_t*>(reply.data());
+            messageLength[0] = createObjectRenderList(reinterpret_cast<objectRenderData*>(messageLength + 1));
+
             activeThreads--;
-            threadsInactive.notify_all();
-            continue;
         }
-        uint64_t end = SDL_GetTicksNS();
-        acc += end - start;
-        //std::cout << "client ended" << std::endl;
+        threadsInactive.notify_all();
+
+        responder.send(reply, zmq::send_flags::none);
     }
-    mtx.lock();
-    objectsWaitingOnDeletion.push(id);
-    mtx.unlock();
+
+    {
+        std::lock_guard<std::mutex> lock(mtx);
+        objectsWaitingOnDeletion.push(id);
+    }
+    threadsInactive.notify_all();
     responder.close();
+    std::cout << "closed responder for player " << id << std::endl;
 }
+
+
 
 void physicsProcess(double dt) {
     int length;
@@ -326,63 +323,76 @@ void physicsProcess(double dt) {
 void physicsWorker() {
     Physics Physics;
     Physics::setGravity(0.0);
-    uint64_t acc = 0;
+    const uint64_t intervalNS = MSToNS(serverWaitInterval);
+    uint64_t nextTick = SDL_GetTicksNS();
+
     while (running) {
-        // Start timer
-        //std::cout << "physics started" << std::endl;
-        uint64_t start = SDL_GetTicksNS();
-        if(acc >= MSToNS(serverWaitInterval)) {
+        nextTick += intervalNS;
+
+        {
             std::unique_lock<std::mutex> lock(mtx);
             deletedObjects.wait(lock, [] {
                 return objectsWaitingOnDeletion.empty();
             });
             activeThreads++;
+
             global.update();
             double dt = global.ds();
             physicsProcess(dt);
             update(dt);
             Physics::collisionProcess(props, eventManager);
-            acc -= MSToNS(serverWaitInterval);
+
             activeThreads--;
-            threadsInactive.notify_all();
-            continue;
         }
-        uint64_t end = SDL_GetTicksNS();
-        acc += end - start;
-        //std::cout << "physics ended" << std::endl;
+        threadsInactive.notify_all();
+
+        uint64_t now = SDL_GetTicksNS();
+        if (nextTick > now) {
+            SDL_DelayPrecise(nextTick - now);
+        } else {
+            nextTick = now;
+        }
     }
 }
 
 void eventWorker() {
-    uint64_t acc = 0;
-    while(running) {
-        //std::cout << "event started" << std::endl;
-        uint64_t start = SDL_GetTicksNS();
-        if(acc >= MSToNS(serverWaitInterval)){
+    const uint64_t intervalNS = MSToNS(serverWaitInterval);
+    uint64_t nextTick = SDL_GetTicksNS();
+
+    while (running) {
+        nextTick += intervalNS;
+
+        {
             std::unique_lock<std::mutex> lock(mtx);
             deletedObjects.wait(lock, [] {
                 return objectsWaitingOnDeletion.empty();
             });
             activeThreads++;
+
             eventManager.processEvents(global.getTime());
-            acc -= MSToNS(serverWaitInterval);
+
             activeThreads--;
-            threadsInactive.notify_all();
-            continue;
         }
-        uint64_t end = SDL_GetTicksNS();
-        acc += end - start;
-        //std::cout << "event ended" << std::endl;
+        threadsInactive.notify_all();
+
+        uint64_t now = SDL_GetTicksNS();
+        if (nextTick > now) {
+            SDL_DelayPrecise(nextTick - now);
+        } else {
+            nextTick = now;
+        }
     }
 }
+
+
 
 void deleteWaitingObjects() {
     while (running) {
         std::unique_lock<std::mutex> lock(mtx);
         threadsInactive.wait(lock, [] {
-            return activeThreads == 0;
+            return activeThreads == 0 && !objectsWaitingOnDeletion.empty();
         });
-        //std::cout << "deleting" << std::endl;
+        std::cout << "deleting" << std::endl;
         while (!objectsWaitingOnDeletion.empty()) {
             int ID = objectsWaitingOnDeletion.front();
             eventManager.unsubscribeObject(ID);
@@ -390,10 +400,15 @@ void deleteWaitingObjects() {
             objectsWaitingOnDeletion.pop();
         }
         deletedObjects.notify_all();
+        std::cout << "deleted" << std::endl;
     }
 }
 
 int main() {
+    if (!SDL_Init(0)) {
+        std::cerr << "SDL Init failed: " << SDL_GetError() << std::endl;
+        return 1;
+    }
     running = true;
     bool playerJoined = false;
     std::thread deletionThread(deleteWaitingObjects);
@@ -444,6 +459,5 @@ int main() {
     // Close the socket and context after use
     responder.close();
     context.close();
-    props.~Properties();
     return 0;
 }

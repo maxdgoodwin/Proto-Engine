@@ -112,9 +112,14 @@ bool Properties::DestroyGameObj(int objID) {
                 break;
             }
         }
-        //free and erase the property values associated
-        propertyAllocator.freeSlotByAddress(propertyValues[currentType][objID]);
-        propertyValues[currentType].erase(objID);
+        // Only free if objID actually has this property type
+        auto it = propertyValues[currentType].find(objID);
+        if (it != propertyValues[currentType].end()) {
+            if (it->second != nullptr) {
+                propertyAllocator.freeSlotByAddress(it->second);
+            }
+            propertyValues[currentType].erase(it);
+        }
     }
     return 0;
 }

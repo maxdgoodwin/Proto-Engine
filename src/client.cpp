@@ -165,7 +165,6 @@ int main() {
         std::vector<Event> eventMessage;
         eventMessage.reserve(eMessageSize);
         input.update(eventMessage);
-
         // convert this into a message type
         zmq::message_t inputMessage(sizeof(inputPacket) + sizeof(Event) * eventMessage.size());
         inputPacket *replyDataPtr = reinterpret_cast<inputPacket *>(inputMessage.data());
@@ -178,16 +177,18 @@ int main() {
         // get updated game state from the server from the last frame
         auto recv = requester.recv(reply, zmq::recv_flags::none);
         if(!recv) {
-            break;
+            running = false;
+            std::cout << "timed out" << std::endl;
         }
-
-        // turn position bytes to an array of ordered pairs of positions
-        int32_t *renderListSize = reinterpret_cast<int32_t *>(reply.data());
-        //render the sprites
-        SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
-        SDL_RenderClear(renderer);
-        renderEntities(renderer, reinterpret_cast<objectRenderData *>(renderListSize + 1), *renderListSize);
-        SDL_RenderPresent(renderer);
+        else {
+            // turn position bytes to an array of ordered pairs of positions
+            int32_t *renderListSize = reinterpret_cast<int32_t *>(reply.data());
+            //render the sprites
+            SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+            SDL_RenderClear(renderer);
+            renderEntities(renderer, reinterpret_cast<objectRenderData *>(renderListSize + 1), *renderListSize);
+            SDL_RenderPresent(renderer);
+        }
     }
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(window);
