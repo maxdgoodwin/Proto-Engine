@@ -1,4 +1,6 @@
 #pragma once
+#include <atomic>
+#include <csignal>
 #include <zmq.hpp>
 #include <SDL3/SDL.h>
 #include <iostream>
@@ -20,17 +22,21 @@
 std::mutex mtx;
 int serverWaitInterval = 2;
 int clientMessageInterval = 4;
-bool running;
+std::atomic<bool> running{true};
 Timeline global;
 Properties props(80);
 EventManager eventManager;
 std::condition_variable deletedObjects;
 std::condition_variable threadsInactive;
 std::queue<int> objectsWaitingOnDeletion;
-int activeThreads = 0;
+std::atomic<int> activeThreads{0};
 float screenResWidth = 1920;
 float screenResHeight = 1080;
-                                        
+
+void handleSignal(int) {
+    running = false;
+}
+
 int64_t secondsToNS(float seconds) {
     return 1000000000 * seconds;
 }
@@ -280,7 +286,7 @@ void clientWorker(zmq::context_t& context, int portNumber, int id) {
         {
             std::unique_lock<std::mutex> lock(mtx);
             deletedObjects.wait(lock, [] {
-                return objectsWaitingOnDeletion.empty();
+                return objectsWaitingOnDeletion.empty() || !running;
             });
             activeThreads++;
 
@@ -332,7 +338,7 @@ void physicsWorker() {
         {
             std::unique_lock<std::mutex> lock(mtx);
             deletedObjects.wait(lock, [] {
-                return objectsWaitingOnDeletion.empty();
+                return objectsWaitingOnDeletion.empty() || !running;
             });
             activeThreads++;
 
@@ -365,7 +371,7 @@ void eventWorker() {
         {
             std::unique_lock<std::mutex> lock(mtx);
             deletedObjects.wait(lock, [] {
-                return objectsWaitingOnDeletion.empty();
+                return objectsWaitingOnDeletion.empty() || !running;
             });
             activeThreads++;
 
@@ -390,8 +396,13 @@ void deleteWaitingObjects() {
     while (running) {
         std::unique_lock<std::mutex> lock(mtx);
         threadsInactive.wait(lock, [] {
-            return activeThreads == 0 && !objectsWaitingOnDeletion.empty();
+            return !running || activeThreads == 0 && !objectsWaitingOnDeletion.empty();
         });
+
+        if (!running) {
+            break;
+        }
+
         std::cout << "deleting" << std::endl;
         while (!objectsWaitingOnDeletion.empty()) {
             int ID = objectsWaitingOnDeletion.front();
@@ -405,18 +416,17 @@ void deleteWaitingObjects() {
 }
 
 int main() {
+    std::signal(SIGINT, handleSignal);
     if (!SDL_Init(0)) {
         std::cerr << "SDL Init failed: " << SDL_GetError() << std::endl;
         return 1;
     }
     running = true;
-    bool playerJoined = false;
     std::thread deletionThread(deleteWaitingObjects);
     deletionThread.detach();
     global.setScale(1.0);
     std::thread eventThread(eventWorker);
     eventThread.detach();
-    //createEnemy(50, 500);
     //start up the physics thread
     std::thread physicsThread(physicsWorker);
     physicsThread.detach();
@@ -456,8 +466,19 @@ int main() {
         responder.send(portNumberReply, zmq::send_flags::none);
         // update all entites according to their input codes
     }
-    // Close the socket and context after use
+    std::cout << "Shutting down server..." << std::endl;
+    running = false;
+    deletedObjects.notify_all();
+    threadsInactive.notify_all();
+    if (physicsThread.joinable()) physicsThread.join();
+    if (eventThread.joinable()) eventThread.join();
+    if (deletionThread.joinable()) deletionThread.join();
     responder.close();
+    context.shutdown();
     context.close();
+
+    SDL_Quit();
+    std::cout << "Server stopped cleanly." << std::endl;
     return 0;
+
 }
