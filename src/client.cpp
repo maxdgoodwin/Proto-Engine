@@ -55,7 +55,11 @@ void renderEntities(SDL_Renderer * renderer, objectRenderData *renderArray, int 
                 }
                 SDL_Texture * texture = textureMap[sprite];
                 SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
-                SDL_RenderTexture(renderer, texture, &srcRect, &dstRect);
+                SDL_FlipMode flipMode = SDL_FlipMode::SDL_FLIP_NONE;
+                if (renderArray[i].flipped) {
+                    flipMode = SDL_FlipMode::SDL_FLIP_HORIZONTAL;
+                }
+                SDL_RenderTextureRotated(renderer, texture, &srcRect, &dstRect, 0, NULL, flipMode);
             }
             else {
                 //handle rendered but spriteless objects
@@ -93,7 +97,11 @@ void renderEntities(SDL_Renderer * renderer, objectRenderData *renderArray, int 
     }
     SDL_Texture * texture = textureMap[sprite];
     SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
-    SDL_RenderTexture(renderer, texture, &srcRect, &dstRect);
+    SDL_FlipMode flipMode = SDL_FlipMode::SDL_FLIP_NONE;
+    if (renderArray[clientIdx].flipped) {
+        flipMode = SDL_FlipMode::SDL_FLIP_HORIZONTAL;
+    }
+    SDL_RenderTextureRotated(renderer, texture, &srcRect, &dstRect, 0, NULL, flipMode);
 }
 
 void setupInputBindings(InputManager& input) {

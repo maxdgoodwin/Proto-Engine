@@ -65,8 +65,10 @@ void changeAnimation(Event e) {
     int id = e.raiserID;
     FrameData& info = props.GetProperty<FrameData>(PropertyType::FrameInfo, id);
     int newAnim = std::get<int>(e.parameters["New Animation"]);
+    bool flippedSprite = std::get<bool>(e.parameters["Flipped Sprite"]);
     info.currentAnimation = newAnim;
     info.currentFrame = 0;
+    info.flipped = flippedSprite;
 }
 
 void playerPhysicsUpdate(Event e) {
@@ -86,7 +88,8 @@ void moveRight(Event e) {
     vel.x = 300;
     std::vector<eventPacket> eventProperties;
     eventProperties.emplace_back(eventPacket{"New Animation", 1});
-    eventManager.deferQueueEvent(Event("ChangeAnimation", id, 1, eventProperties.data(), SDL_GetTicksNS()));
+    eventProperties.emplace_back(eventPacket{"Flipped Sprite", false});
+    eventManager.deferQueueEvent(Event("ChangeAnimation", id, eventProperties.size(), eventProperties.data(), SDL_GetTicksNS()));
 }
 
 void moveLeft(Event e) {
@@ -95,7 +98,8 @@ void moveLeft(Event e) {
     vel.x = -300;
     std::vector<eventPacket> eventProperties;
     eventProperties.emplace_back(eventPacket{"New Animation", 1});
-    eventManager.deferQueueEvent(Event("ChangeAnimation", id, 1, eventProperties.data(), SDL_GetTicksNS()));
+    eventProperties.emplace_back(eventPacket{"Flipped Sprite", true});
+    eventManager.deferQueueEvent(Event("ChangeAnimation", id, eventProperties.size(), eventProperties.data(), SDL_GetTicksNS()));
 }
 
 void releasedRightMovement(Event e) {
@@ -105,7 +109,8 @@ void releasedRightMovement(Event e) {
         vel.x = 0;
         std::vector<eventPacket> eventProperties;
         eventProperties.emplace_back(eventPacket{"New Animation", 0});
-        eventManager.deferQueueEvent(Event("ChangeAnimation", id, 1, eventProperties.data(), SDL_GetTicksNS()));
+        eventProperties.emplace_back(eventPacket{"Flipped Sprite", false});
+        eventManager.deferQueueEvent(Event("ChangeAnimation", id, eventProperties.size(), eventProperties.data(), SDL_GetTicksNS()));
     }
 }
 
@@ -116,7 +121,8 @@ void releasedLeftMovement(Event e) {
         vel.x = 0;
         std::vector<eventPacket> eventProperties;
         eventProperties.emplace_back(eventPacket{"New Animation", 0});
-        eventManager.deferQueueEvent(Event("ChangeAnimation", id, 1, eventProperties.data(), SDL_GetTicksNS()));
+        eventProperties.emplace_back(eventPacket{"Flipped Sprite", true});
+        eventManager.deferQueueEvent(Event("ChangeAnimation", id, eventProperties.size(), eventProperties.data(), SDL_GetTicksNS()));
     }
 }
 
@@ -209,10 +215,13 @@ int createObjectRenderList(objectRenderData * renderArray) {
                     props.GetProperty<FrameData>(PropertyType::FrameInfo, ID).currentAnimation;
                 renderArray[renderArrayIdx].currentFrame =
                     props.GetProperty<FrameData>(PropertyType::FrameInfo, ID).currentFrame;
+                renderArray[renderArrayIdx].flipped =
+                    props.GetProperty<FrameData>(PropertyType::FrameInfo, ID).flipped;
             }
             else {
                 renderArray[renderArrayIdx].currentAnimation = 0;
                 renderArray[renderArrayIdx].currentFrame = 0;
+                renderArray[renderArrayIdx].flipped = false;
             }
             renderArrayIdx++;
         }

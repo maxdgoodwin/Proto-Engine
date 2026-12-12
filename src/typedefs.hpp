@@ -72,12 +72,14 @@ struct objectRenderData {
     int sprite;
     int currentAnimation;
     int currentFrame;
+    bool flipped = false;
 };
 
 struct FrameData {
     uint16_t currentFrame = 0;
     uint16_t currentAnimation = 0;
     bool readyToQueueNextFrame = true;
+    bool flipped = false;
 };
 
 struct spriteData {
