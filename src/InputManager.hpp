@@ -14,11 +14,17 @@ public:
     enum class InputType {
         /** Simple Input Type: Fires immediately on press. Not part of any chord. */
         Simple,
+
         /**
          * SingleComplex: Part of a chord. Fires on release 
          * OR on timeout (only if not 'consumed' by a chord)
         */
-        SingleComplex
+        SingleComplex,
+
+        /**
+         * 
+         */
+        Holdable
     };
 
     InputManager(int id);

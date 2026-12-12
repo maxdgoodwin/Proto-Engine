@@ -67,7 +67,6 @@ void changeAnimation(Event e) {
     int newAnim = std::get<int>(e.parameters["New Animation"]);
     info.currentAnimation = newAnim;
     info.currentFrame = 0;
-    info.readyToQueueNextFrame = true;
 }
 
 void playerPhysicsUpdate(Event e) {
@@ -77,11 +76,53 @@ void playerPhysicsUpdate(Event e) {
     Vector2D& vel = props.GetProperty<Vector2D>(PropertyType::Velocity, id);
     double dt = std::get<double>(e.parameters["Delta Time"]);
     vel.y -= Physics::getGravity() * dt;
-    prevPos.x = pos.x;
-    prevPos.y = pos.y;
-    pos.x += vel.x * dt;
-    pos.y += vel.y * dt;
+    prevPos = pos;
+    pos += vel * dt;
 }
+
+void moveRight(Event e) {
+    int id = e.raiserID;
+    Vector2D& vel = props.GetProperty<Vector2D>(PropertyType::Velocity, id);
+    vel.x = 300;
+    std::vector<eventPacket> eventProperties;
+    eventProperties.emplace_back(eventPacket{"New Animation", 1});
+    eventManager.deferQueueEvent(Event("ChangeAnimation", id, 1, eventProperties.data(), SDL_GetTicksNS()));
+}
+
+void moveLeft(Event e) {
+    int id = e.raiserID;
+    Vector2D& vel = props.GetProperty<Vector2D>(PropertyType::Velocity, id);
+    vel.x = -300;
+    std::vector<eventPacket> eventProperties;
+    eventProperties.emplace_back(eventPacket{"New Animation", 1});
+    eventManager.deferQueueEvent(Event("ChangeAnimation", id, 1, eventProperties.data(), SDL_GetTicksNS()));
+}
+
+void releasedRightMovement(Event e) {
+    int id = e.raiserID;
+    Vector2D& vel = props.GetProperty<Vector2D>(PropertyType::Velocity, id);
+    if (vel.x > 0) {
+        vel.x = 0;
+        std::vector<eventPacket> eventProperties;
+        eventProperties.emplace_back(eventPacket{"New Animation", 0});
+        eventManager.deferQueueEvent(Event("ChangeAnimation", id, 1, eventProperties.data(), SDL_GetTicksNS()));
+    }
+}
+
+void releasedLeftMovement(Event e) {
+    int id = e.raiserID;
+    Vector2D& vel = props.GetProperty<Vector2D>(PropertyType::Velocity, id);
+    if (vel.x < 0) {
+        vel.x = 0;
+        std::vector<eventPacket> eventProperties;
+        eventProperties.emplace_back(eventPacket{"New Animation", 0});
+        eventManager.deferQueueEvent(Event("ChangeAnimation", id, 1, eventProperties.data(), SDL_GetTicksNS()));
+    }
+}
+
+/**
+ * end of the Handler functions
+ */
 
 int createObj(std::pair<PropertyType, PropertyValue>* propList, int propertyNum,
     subscriptionData* subData, int subNum, bool createdFromEvent) {
@@ -120,8 +161,13 @@ int createObj(std::pair<PropertyType, PropertyValue>* propList, int propertyNum)
 int readplayerConnectionData(void * message) {
     ConnectionPacket* cPack = static_cast<ConnectionPacket *>(message);
     std::vector<subscriptionData> eSubData;
-    eSubData.push_back({"AnimateEvent", changeFrame});
-    eSubData.push_back({"PhysicsEvent", playerPhysicsUpdate});
+    eSubData.emplace_back(subscriptionData{"AnimateEvent", changeFrame});
+    eSubData.emplace_back(subscriptionData{"ChangeAnimation", changeAnimation});
+    eSubData.emplace_back(subscriptionData{"PhysicsEvent", playerPhysicsUpdate});
+    eSubData.emplace_back(subscriptionData{"Left", moveLeft});
+    eSubData.emplace_back(subscriptionData{"Right", moveRight});
+    eSubData.emplace_back(subscriptionData{"RightReleased", releasedRightMovement});
+    eSubData.emplace_back(subscriptionData{"LeftReleased", releasedLeftMovement});
     std::vector<std::pair<PropertyType, PropertyValue>> vals;
         vals.emplace_back(std::pair{PropertyType::Position, Vector2D{screenResWidth / 2, screenResHeight / 2}});
         vals.emplace_back(std::pair{PropertyType::PrevPosition, Vector2D{screenResWidth / 2, screenResHeight / 2}});
@@ -242,7 +288,7 @@ void clientWorker(zmq::context_t& context, int portNumber, int id) {
                 //remove the entity from the map and stuff
                 connected = false;
             }
-            acc = 0;
+            acc -= MSToNS(clientMessageInterval);
             activeThreads--;
             threadsInactive.notify_all();
             continue;
@@ -287,7 +333,7 @@ void physicsWorker() {
             physicsProcess(dt);
             update(dt);
             Physics::collisionProcess(props, eventManager);
-            acc = 0;
+            acc -= MSToNS(serverWaitInterval);
             activeThreads--;
             threadsInactive.notify_all();
             continue;
@@ -310,7 +356,7 @@ void eventWorker() {
             });
             activeThreads++;
             eventManager.processEvents(global.getTime());
-            acc = 0;
+            acc -= MSToNS(serverWaitInterval);
             activeThreads--;
             threadsInactive.notify_all();
             continue;

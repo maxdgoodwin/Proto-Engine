@@ -21,8 +21,48 @@ struct Vector2D {
     }
 
     float findDistance(Vector2D a, Vector2D b) {
-    return std::sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
-}
+        return std::sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
+    }
+
+    Vector2D operator+(const Vector2D& other) const {
+        return {x + other.x, y + other.y};
+    }
+
+    Vector2D operator-(const Vector2D& other) const {
+        return {x - other.x, y - other.y};
+    }
+
+    Vector2D operator*(const float scalar) const {
+        return {x * scalar, y * scalar};
+    }
+
+    Vector2D& operator+=(const Vector2D& other) {
+        x += other.x;
+        y += other.y;
+        return *this;
+    }
+
+    Vector2D& operator-=(const Vector2D& other) {
+        x -= other.x;
+        y -= other.y;
+        return *this;
+    }
+
+    Vector2D& operator*=(const float scalar) {
+        x *= scalar;
+        y *= scalar;
+        return *this;
+    }
+
+    Vector2D& operator=(const Vector2D& other) {
+        x = other.x;
+        y = other.y;
+        return *this;
+    }
+
+    bool operator==(const Vector2D& other) {
+        return x == other.x && y == other.y;
+    }
 };
 
 struct objectRenderData {

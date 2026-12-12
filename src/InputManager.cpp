@@ -27,7 +27,7 @@ void InputManager::bindKey(SDL_Scancode key, const std::string& eventName, Input
 
 void InputManager::bindChord(const std::vector<SDL_Scancode>& keys, const std::string& eventName)
 {
-    m_chordBindings.push_back({keys, eventName});
+    m_chordBindings.emplace_back(ChordBinding{keys, eventName});
     maxEvents++;
     // Add all keys in this chord to the state map for tracking
     for (auto key : keys) {
@@ -183,7 +183,7 @@ void InputManager::processChords(std::vector<Event>& eventBuffer)
                     m_keyStates[key].consumed = true;
                     m_keyStates[key].pressTime = 0;
                 }
-                eventBuffer.push_back(Event(binding.eventName, id, 0, nullptr, SDL_GetTicksNS()));
+                eventBuffer.emplace_back(Event(binding.eventName, id, 0, nullptr, SDL_GetTicksNS()));
             }
         }
     }
@@ -202,9 +202,18 @@ void InputManager::processKeys(std::vector<Event>& eventBuffer)
         if (binding.type == InputType::Simple) {
             // Simple Key Logic
             if (isPressed(key) && !binding.eventName.empty()) {
-                eventBuffer.push_back(Event(binding.eventName, id, 0, nullptr, SDL_GetTicksNS()));
+                eventBuffer.emplace_back(Event(binding.eventName, id, 0, nullptr, SDL_GetTicksNS()));
             }
         } 
+        else if (binding.type == InputType::Holdable) {
+            // Simple Key Logic
+            if (isPressed(key) && !binding.eventName.empty()) {
+                eventBuffer.emplace_back(Event(binding.eventName, id, 0, nullptr, SDL_GetTicksNS()));
+            }
+            else if (isReleased(key) && !binding.eventName.empty()) {
+                eventBuffer.emplace_back(Event(binding.eventName + "Released", id, 0, nullptr, SDL_GetTicksNS()));
+            }
+        }
         else if (binding.type == InputType::SingleComplex) {
             // Complex Single Key Logic
             auto it = m_keyStates.find(key);
@@ -224,7 +233,7 @@ void InputManager::processKeys(std::vector<Event>& eventBuffer)
 
             // Fire if not consumed by a chord and event is not empty
             if (fire && !state.consumed && !binding.eventName.empty()) {
-                eventBuffer.push_back(Event(binding.eventName, id, 0, nullptr, SDL_GetTicksNS()));
+                eventBuffer.emplace_back(Event(binding.eventName, id, 0, nullptr, SDL_GetTicksNS()));
             }
             
             // Reset timer on release OR if key fired

@@ -97,17 +97,8 @@ void renderEntities(SDL_Renderer * renderer, objectRenderData *renderArray, int 
 }
 
 void setupInputBindings(InputManager& input) {
-    input.bindChord({SDL_SCANCODE_A, SDL_SCANCODE_W}, "MoveLeftUp");
-    input.bindChord({SDL_SCANCODE_D, SDL_SCANCODE_W}, "MoveRightUp");
-    input.bindChord({SDL_SCANCODE_A, SDL_SCANCODE_S}, "MoveLeftDown");
-    input.bindChord({SDL_SCANCODE_D, SDL_SCANCODE_S}, "MoveRightDown");
-
-    input.bindKey(SDL_SCANCODE_A, "MoveLeft", InputManager::InputType::SingleComplex);
-    input.bindKey(SDL_SCANCODE_S, "MoveDown", InputManager::InputType::SingleComplex);
-    input.bindKey(SDL_SCANCODE_D, "MoveRight", InputManager::InputType::SingleComplex);
-    input.bindKey(SDL_SCANCODE_W, "MoveUp", InputManager::InputType::SingleComplex);
-    input.bindKey(SDL_SCANCODE_I, "FirePistol", InputManager::InputType::SingleComplex);
-    input.bindKey(SDL_SCANCODE_O, "FireShotgun", InputManager::InputType::SingleComplex);
+    input.bindKey(SDL_SCANCODE_A, "Left", InputManager::InputType::Holdable);
+    input.bindKey(SDL_SCANCODE_D, "Right", InputManager::InputType::Holdable);
 }
 
 int main() {
