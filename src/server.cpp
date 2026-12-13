@@ -37,14 +37,6 @@ void handleSignal(int) {
     running = false;
 }
 
-int64_t secondsToNS(float seconds) {
-    return 1000000000 * seconds;
-}
-
-int64_t MSToNS(float seconds) {
-    return 1000000 * seconds;
-}
-
 /**
  * this section is dedicated to event handlers place any new handlers and their
  * behavior in this section to maintain readability
@@ -75,6 +67,11 @@ void changeAnimation(Event e) {
     info.currentAnimation = newAnim;
     info.currentFrame = 0;
     info.flipped = flippedSprite;
+}
+
+void playerCollision(Event e) {
+    int id = e.raiserID;
+    std::cout << "collided" << std::endl;
 }
 
 void playerPhysicsUpdate(Event e) {
@@ -180,6 +177,7 @@ int readplayerConnectionData(void * message) {
     eSubData.emplace_back(subscriptionData{"Right", moveRight});
     eSubData.emplace_back(subscriptionData{"RightReleased", releasedRightMovement});
     eSubData.emplace_back(subscriptionData{"LeftReleased", releasedLeftMovement});
+    eSubData.emplace_back(subscriptionData{"CollisionEvent", playerCollision});
     std::vector<std::pair<PropertyType, PropertyValue>> vals;
         vals.emplace_back(std::pair{PropertyType::Position, Vector2D{screenResWidth / 2, screenResHeight / 2}});
         vals.emplace_back(std::pair{PropertyType::PrevPosition, Vector2D{screenResWidth / 2, screenResHeight / 2}});
@@ -245,7 +243,7 @@ void update(double dt) {
                 int rate = props.GetProperty<int>(PropertyType::FrameRate, animRegistry[i]);
                 std::vector<eventPacket> eventProperties;
                 eventProperties.emplace_back(eventPacket{"Delta Time", dt});
-                eventManager.queueEvent(Event("AnimateEvent", animRegistry[i], 2, eventProperties.data(), 
+                eventManager.queueEvent(Event("AnimateEvent", animRegistry[i], eventProperties.size(), eventProperties.data(), 
                     global.getTime() + secondsToNS(1.0 / rate)));
                 info.readyToQueueNextFrame = false;
             }

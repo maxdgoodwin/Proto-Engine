@@ -1,6 +1,14 @@
 #pragma once
 #include <cmath>
 
+inline int64_t secondsToNS(float seconds) {
+    return 1000000000 * seconds;
+}
+
+inline int64_t MSToNS(float milliseconds) {
+    return 1000000 * milliseconds;
+}
+
 struct Vector2D {
     float x;
     float y;
@@ -34,6 +42,10 @@ struct Vector2D {
 
     Vector2D operator*(const float scalar) const {
         return {x * scalar, y * scalar};
+    }
+
+    Vector2D operator/(const float scalar) const {
+        return {x / scalar, y / scalar};
     }
 
     Vector2D& operator+=(const Vector2D& other) {
