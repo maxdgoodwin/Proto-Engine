@@ -74,6 +74,11 @@ void playerCollision(Event e) {
     std::cout << "collided" << std::endl;
 }
 
+void playerCollisionExit(Event e) {
+    int id = e.raiserID;
+    std::cout << "exited" << std::endl;
+}
+
 void playerPhysicsUpdate(Event e) {
     int id = e.raiserID;
     Vector2D& pos = props.GetProperty<Vector2D>(PropertyType::Position, id);
@@ -83,6 +88,12 @@ void playerPhysicsUpdate(Event e) {
     vel.y -= Physics::getGravity() * dt;
     prevPos = pos;
     pos += vel * dt;
+    if (prevPos == pos) {
+        props.SetProperty(PropertyType::MovedLastFrame, id, false);
+    }
+    else {
+        props.SetProperty(PropertyType::MovedLastFrame, id, true);
+    }
 }
 
 void moveRight(Event e) {
@@ -178,6 +189,7 @@ int readplayerConnectionData(void * message) {
     eSubData.emplace_back(subscriptionData{"RightReleased", releasedRightMovement});
     eSubData.emplace_back(subscriptionData{"LeftReleased", releasedLeftMovement});
     eSubData.emplace_back(subscriptionData{"CollisionEvent", playerCollision});
+    eSubData.emplace_back(subscriptionData{"CollisionExit", playerCollisionExit});
     std::vector<std::pair<PropertyType, PropertyValue>> vals;
         vals.emplace_back(std::pair{PropertyType::Position, Vector2D{screenResWidth / 2, screenResHeight / 2}});
         vals.emplace_back(std::pair{PropertyType::PrevPosition, Vector2D{screenResWidth / 2, screenResHeight / 2}});
@@ -194,6 +206,7 @@ int readplayerConnectionData(void * message) {
         vals.emplace_back(std::pair{PropertyType::Health, 10});
         vals.emplace_back(std::pair{PropertyType::CollideReactive, true});
         vals.emplace_back(std::pair{PropertyType::Alive, true});
+        vals.emplace_back(std::pair{PropertyType::MovedLastFrame, true});
     return createObj(vals.data(), vals.size(), eSubData.data(), eSubData.size());
 }
 

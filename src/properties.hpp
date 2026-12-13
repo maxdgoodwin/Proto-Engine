@@ -75,6 +75,9 @@ enum PropertyType {
     // COLLIDER SHAPE
     CollisionShape,
 
+    // BOOL
+    MovedLastFrame,
+
     // Add any entries above this, its a dummy value to reflect how many possible property types there are
     NumberOfProperties
 };

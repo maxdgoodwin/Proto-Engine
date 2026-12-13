@@ -2,19 +2,22 @@
 
 float Physics::gravityWeight;
 
-struct PairHash {
-    std::size_t operator()(const std::pair<int, int>& p) const noexcept {
-        // Combines two 32-bit ints into one unique 64-bit integer
-        uint64_t combined = (static_cast<uint64_t>(static_cast<uint32_t>(p.first)) << 32) |
-                             static_cast<uint32_t>(p.second);
-        return std::hash<uint64_t>{}(combined);
+uint64_t makePairKey(int a, int b) {
+    if (a > b) {
+        std::swap(a, b);
     }
-};
+    return (static_cast<uint64_t>(static_cast<uint32_t>(a)) << 32) | static_cast<uint32_t>(b);
+}
 
-/**
- * vector to contain all collisions from the current and last process iteration
- */
-std::unordered_set<std::pair<int, int>, PairHash> collisionPairs;
+int getPairKeyVal(bool first, uint64_t pairKey) {
+    return pairKey >> (32 * first);
+}
+
+//set that contain all collisions from the last process iteration
+std::unordered_set<uint64_t> lastFrameCollisionPairs;
+
+//set that contain all collisions from the current process iteration
+std::unordered_set<uint64_t> currentFrameCollisionPairs;
 
 bool Physics::collisionCheck(Vector2D posA, Vector2D posB, Vector2D sizeA, Vector2D sizeB) {
     float aPosX = posA.x;
@@ -42,12 +45,11 @@ bool Physics::collisionCheck(Vector2D posA, Vector2D posB, Vector2D sizeA, Vecto
 }
 
 class QuadTree {
-
     private:
         uint32_t splitThreshold;
         uint32_t maxBranchDepth;
         std::vector<std::pair<int, std::pair<Vector2D, Vector2D>>> objectsToSort;
-        std::vector<int> objectsWithin;
+        std::vector<std::pair<int, std::pair<Vector2D, Vector2D>>> objectsWithin;
         uint32_t currentBranchDepth;
         QuadTree* children[4];
         uint8_t childrenSize;
@@ -77,7 +79,7 @@ class QuadTree {
         void fillTree() {
             objectsWithin.clear();
             if (objectsToSort.size() > splitThreshold && currentBranchDepth < maxBranchDepth) {
-                for (auto child : children) {
+                for (auto& child : children) {
                     if (child != nullptr) {
                         child->getObjectsToSortVector().clear();
                     }
@@ -118,7 +120,7 @@ class QuadTree {
                         children[3]->getObjectsToSortVector().emplace_back(std::pair{ID, std::pair{gameObjPos, gameObjSize}});
                     }
                 }
-                for (auto child : children) {
+                for (auto& child : children) {
                     if (child != nullptr) {
                         child->fillTree();
                     }
@@ -132,8 +134,8 @@ class QuadTree {
                         childrenSize--;
                     }
                 }
-                for (const auto& objects : objectsToSort) {
-                    objectsWithin.emplace_back(objects.first);
+                for (const auto& object : objectsToSort) {
+                    objectsWithin.emplace_back(object);
                 }
             }
         }
@@ -150,39 +152,75 @@ class QuadTree {
             }
             return objectsWithin.empty() && childrenSize < 1;
         }
-};
 
-void Physics::collisionProcess(Properties& props, EventManager& eManager) {
-    //use the prevpos map because stationary objects will be excluded
-    int length = 0;
-    const int* collisionRegistry = props.GetRegistryPointer(PropertyType::CollideReactive, &length);
-    for (int i = 0; i < length; i++) {
-        int ID = collisionRegistry[i];
-        if (ID >= 0) {
-            Vector2D pos = props.GetProperty<Vector2D>(PropertyType::Position, ID);
-            Vector2D prevPos = props.GetProperty<Vector2D>(PropertyType::PrevPosition, ID);
-            //if the entity has not moved since the last physics update do not check for collisions
-            if ((pos.x != prevPos.x || pos.y != prevPos.y)) {
-                //now we must use the position map because stationary objects can be collided with
-                const std::map<int, PropertyValue*> posMap = props.GetPropertyValueMap(PropertyType::Position);
-                for (const auto& [otherID, otherPropVal] : posMap) {
-                    //if the elements are not the same and their collision boxes intersect
-                    Vector2D otherPos = std::get<Vector2D>(*otherPropVal);
-                    Vector2D iSize = props.GetProperty<Vector2D>(PropertyType::WorldSize, ID);
-                    if (props.PropertyMapContains(PropertyType::WorldSize, otherID)) {
-                        Vector2D jSize = props.GetProperty<Vector2D>(PropertyType::WorldSize, otherID);
-                        if (ID != otherID && collisionCheck(pos, otherPos, iSize, jSize)) {
-                            // call the collide function in both entities
-                            eventPacket eP = {"Other ID", otherID};
-                            eventPacket eP2 = {"Other ID", ID};
-                            eManager.queueEvent(Event("CollisionEvent", ID, 1, &eP, SDL_GetTicksNS()));
-                            if (props.PropertyMapContains(PropertyType::CollideReactive, otherID)) {
-                                eManager.queueEvent(Event("CollisionEvent", otherID, 1, &eP2, SDL_GetTicksNS()));
+        void setCollisions(Properties& props, EventManager& eManager) {
+            for (int i = 0; i < 4; i++) {
+                if (children[i] != nullptr) {
+                    children[i]->setCollisions(props, eManager);
+                }
+            }
+            for (auto& gameObj: objectsWithin) {
+                if (props.GetProperty<bool>(PropertyType::MovedLastFrame, gameObj.first)) {
+                    for (auto& otherGameObj: objectsWithin) {
+                        if (gameObj.first != otherGameObj.first && Physics::collisionCheck(gameObj.second.first, otherGameObj.second.first, 
+                            gameObj.second.second, otherGameObj.second.second)) {
+                            uint64_t pairKey = makePairKey(gameObj.first, otherGameObj.first);
+                            currentFrameCollisionPairs.insert(pairKey);
+                            //check if this is a new collision
+                            if (lastFrameCollisionPairs.insert(pairKey).second) {
+                                if (props.PropertyMapContains(PropertyType::CollideReactive, gameObj.first)) {
+                                    eventPacket eP = {"Other ID", otherGameObj.first};
+                                    eManager.queueEvent(Event("CollisionEvent", gameObj.first, 1, &eP, SDL_GetTicksNS()));
+                                }
+                                if (props.PropertyMapContains(PropertyType::CollideReactive, otherGameObj.first)) {
+                                    eventPacket eP2 = {"Other ID", gameObj.first};
+                                    eManager.queueEvent(Event("CollisionEvent", otherGameObj.first, 1, &eP2, SDL_GetTicksNS()));
+                                }
                             }
                         }
                     }
                 }
             }
         }
+};
+
+QuadTree collisionQuadTreeRoot(4, 5, 0, Vector2D{0, 0}, Vector2D{1920, 1080});
+
+void Physics::collisionProcess(Properties& props, EventManager& eManager) {
+    collisionQuadTreeRoot.getObjectsToSortVector().clear();
+    const auto& posMap = props.GetPropertyValueMap(PropertyType::Position);
+    for (const auto& [ID, pos] : posMap) {
+        if (props.PropertyMapContains(PropertyType::WorldSize, ID)) {
+            collisionQuadTreeRoot.getObjectsToSortVector().emplace_back(
+                std::pair{ID, std::pair{std::get<Vector2D>(*pos), props.GetProperty<Vector2D>(PropertyType::WorldSize, ID)}});
+        }
     }
+    collisionQuadTreeRoot.fillTree();
+    collisionQuadTreeRoot.cullBranches();
+    collisionQuadTreeRoot.setCollisions(props, eManager);
+    for (auto it = lastFrameCollisionPairs.begin(); it != lastFrameCollisionPairs.end(); ) {
+        if (currentFrameCollisionPairs.find(*it) == currentFrameCollisionPairs.end()) {
+            int idA = getPairKeyVal(true, *it);
+            int idB = getPairKeyVal(false, *it);
+            if (props.GetProperty<bool>(PropertyType::MovedLastFrame, idA) || 
+                props.GetProperty<bool>(PropertyType::MovedLastFrame, idB)) {
+
+                if (props.PropertyMapContains(PropertyType::CollideReactive, idA)) {
+                    eventPacket eP = {"Other ID", idB};
+                        eManager.queueEvent(Event("CollisionExit", idA, 1, &eP, SDL_GetTicksNS()));
+                }
+                if (props.PropertyMapContains(PropertyType::CollideReactive, idB)) {
+                    eventPacket eP2 = {"Other ID", idA};
+                        eManager.queueEvent(Event("CollisionExit", idB, 1, &eP2, SDL_GetTicksNS()));
+                }
+                it = lastFrameCollisionPairs.erase(it);
+            }
+            else {
+                it++;
+            }
+        } else {
+            it++;
+        }
+    }
+    currentFrameCollisionPairs.clear();
 }
