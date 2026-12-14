@@ -41,7 +41,7 @@ public:
      * @param id - The slot ID returned from alloc()
      * @param dummyVal - value to mark this memory as unused
      */
-    void freeSlot(int id, int dummyVal);
+    void freeSlot(int id, void* dummyVal);
 
     /**
      * Free a previously allocated slot by the address

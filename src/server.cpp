@@ -202,7 +202,8 @@ int readplayerConnectionData(void * message) {
         vals.emplace_back(std::pair{PropertyType::Sprite, cPack->sprite});
         vals.emplace_back(std::pair{PropertyType::FrameInfo, FrameData{}});
         vals.emplace_back(std::pair{PropertyType::FrameRate, 12});
-        vals.emplace_back(std::pair{PropertyType::Team, 1});
+        vals.emplace_back(std::pair{PropertyType::CollisionLayer, CollisionLayers::One});
+        vals.emplace_back(std::pair{PropertyType::CollisionMask, CollisionLayers::One});
         vals.emplace_back(std::pair{PropertyType::Health, 10});
         vals.emplace_back(std::pair{PropertyType::CollideReactive, true});
         vals.emplace_back(std::pair{PropertyType::Alive, true});

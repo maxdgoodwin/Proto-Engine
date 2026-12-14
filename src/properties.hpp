@@ -12,6 +12,41 @@ enum ColliderShape {
     Square
 };
 
+enum CollisionLayers {
+    One       = 1u << 0,
+    Two       = 1u << 1,
+    Three     = 1u << 2,
+    Four      = 1u << 3,
+    Five      = 1u << 4,
+    Six       = 1u << 5,
+    Seven     = 1u << 6,
+    Eight     = 1u << 7,
+    Nine      = 1u << 8,
+    Ten       = 1u << 9,
+    Eleven    = 1u << 10,
+    Twelve    = 1u << 11,
+    Thirteen  = 1u << 12,
+    Fourteen  = 1u << 13,
+    Fifteen   = 1u << 14,
+    Sixteen   = 1u << 15,
+    Seventeen = 1u << 16,
+    Eighteen  = 1u << 17,
+    Nineteen  = 1u << 18,
+    Twenty    = 1u << 19,
+    TwentyOne = 1u << 20,
+    TwentyTwo = 1u << 21,
+    TwentyThree = 1u << 22,
+    TwentyFour  = 1u << 23,
+    TwentyFive  = 1u << 24,
+    TwentySix   = 1u << 25,
+    TwentySeven = 1u << 26,
+    TwentyEight = 1u << 27,
+    TwentyNine  = 1u << 28,
+    Thirty      = 1u << 29,
+    ThirtyOne   = 1u << 30,
+    ThirtyTwo   = 1u << 31
+};
+
 using PropertyValue = std::variant<
     bool,
     int,
@@ -52,7 +87,10 @@ enum PropertyType {
     Updates, //stat that tracks if an object has an update function
 
     // INT
-    Team, // which team a game object belongs to. 0 is reserved for neutral objects
+    CollisionLayer, // a bitwise representation of all the layers thiss object exists on
+
+    // INT
+    CollisionMask, // bitwise representation of the collision layer this object reacts to
 
     // INT
     Health, // the health value of the object
@@ -82,9 +120,6 @@ enum PropertyType {
     NumberOfProperties
 };
 
-/*
-MAKE SURE YOU UPDATE THIS TO REFLECT THE NUMBER OF PROPERTIES SUPPORTED
-*/
 const int numberOfPropertyTypes = PropertyType::NumberOfProperties;
 
 class Properties {
@@ -92,15 +127,21 @@ class Properties {
 
         std::mutex mtx;
 
+        /**
+         * custom memory buffer for holding the propertyValues of the objects
+         */
         CustomAllocator propertyAllocator;
         
+        /**
+         * custom memory buffers for holding integer IDs of objects
+         */
         std::vector<CustomAllocator*> idAllocators;
 
         /* Property Registry
-            * This map stores the properties available in the game
+            * This map stores entries for all properties available in the game
             and which objects have that property
-            * the integer vector is a list of all the gameIds with that
-            property
+            * the integer pointer addresses the beginning of an integer array containing all of the IDs
+            associated with that property
         */
         std::map<PropertyType, int*> propertyRegistry;
 
@@ -109,6 +150,9 @@ class Properties {
         */
         std::map<PropertyType, std::map<int, PropertyValue*>> propertyValues;
 
+        /**
+         * this value reflects the next ID to be assigned to a game object
+         */
         int gameObjIdx = 0;
     
     public:

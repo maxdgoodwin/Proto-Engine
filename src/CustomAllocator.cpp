@@ -31,7 +31,7 @@ void CustomAllocator::resize() {
 
 int CustomAllocator::alloc() {
     // First-fit: find the first free slot
-    if (!used[earliestFreeSlot]) {
+    if (earliestFreeSlot < slotCount && !used[earliestFreeSlot]) {
         used[earliestFreeSlot] = true;
         usedCount++;
         if (earliestFreeSlot > highestUsedIdx) {
@@ -54,7 +54,7 @@ int CustomAllocator::alloc() {
     return -1; // Pool is full
 }
 
-void CustomAllocator::freeSlot(int id, int dummyVal) {
+void CustomAllocator::freeSlot(int id, void* dummyVal) {
     // Bounds checking and ensure it was actually used
     if (id >= 0 && id < slotCount && used[id]) {
         used[id] = false;
@@ -69,7 +69,7 @@ void CustomAllocator::freeSlot(int id, int dummyVal) {
                 }
             }
         }
-        *reinterpret_cast<int*>(&memory[id * slotSize]) = dummyVal;
+        std::memcpy(&memory[id * slotSize], dummyVal, slotSize);
         usedCount--;
     }
 }
@@ -78,7 +78,7 @@ void CustomAllocator::freeSlotByAddress(void* address) {
     // Bounds checking and ensure it was actually used
     std::ptrdiff_t byte_diff = reinterpret_cast<const char*>(address) - memory;
     int offset = byte_diff / slotSize;
-    if (address > memory && address < memory + (slotCount * slotSize) && used[offset]) {
+    if (address >= memory && address < memory + (slotCount * slotSize) && used[offset] && offset % slotSize == 0) {
         used[offset] = false;
         if (earliestFreeSlot > offset) {
             earliestFreeSlot = offset;

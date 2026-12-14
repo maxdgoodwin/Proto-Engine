@@ -108,7 +108,8 @@ bool Properties::DestroyGameObj(int objID) {
         for (int j = 0; j < allocatorSize + 1; j++) {
             int* idx = static_cast<int *>(idAllocators[i]->getPtr(j));
             if (*idx == objID) {
-                idAllocators[i]->freeSlot(j, -1);
+                int dummyVal = -1;
+                idAllocators[i]->freeSlot(j, &dummyVal);
                 break;
             }
         }
