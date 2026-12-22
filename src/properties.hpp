@@ -116,6 +116,9 @@ enum PropertyType {
     // BOOL
     MovedLastFrame,
 
+    // INT
+    CurrentFloor,
+
     // Add any entries above this, its a dummy value to reflect how many possible property types there are
     NumberOfProperties
 };

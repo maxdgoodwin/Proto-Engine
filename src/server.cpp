@@ -73,7 +73,7 @@ void changeAnimation(Event e) {
 
 void playerCollision(Event e) {
     int id = e.raiserID;
-    double otherID = std::get<int>(e.parameters["Other ID"]);
+    int otherID = std::get<int>(e.parameters["Other ID"]);
     if (props.PropertyMapContains(PropertyType::PhysicsReactive, otherID)) {
         
     }
@@ -115,10 +115,15 @@ void playerCollision(Event e) {
             if (xIntersects && yIntersects) {
                 //check if the y intersect occurs before the x
                 if (abs(yDistance / vel.normalized().y) < abs(xDistance / vel.normalized().x)) {
-                    props.SetProperty(PropertyType::Position, id, yIntersections[yIntersectIdx] - 
-                        Vector2D{size.x * float(yIntersectIdx == 1), size.y * float(vel.y > 0)} +
-                        Vector2D{vel.x * float(dt), 2.0f * float((vel.y < 0) - (vel.y > 0))});
                     props.SetProperty(PropertyType::Velocity, id, Vector2D{vel.x, 0});
+                    if (vel.y > 0) {
+                        props.SetProperty(PropertyType::CurrentFloor, id, otherID);
+                    }
+                    else if (abs(vel.y) * dt > 2.0f) {
+                        props.SetProperty(PropertyType::Position, id, yIntersections[yIntersectIdx] - 
+                            Vector2D{size.x * float(yIntersectIdx == 1), size.y * float(vel.y > 0)} +
+                            Vector2D{vel.x * float(dt), 2.0f * float((vel.y < 0) - (vel.y > 0))});
+                    }
                     std::cout << "y intercept: " << yIntersections[yIntersectIdx].x << ", " << yIntersections[yIntersectIdx].y << std::endl;
                 }
                 else {
@@ -137,10 +142,15 @@ void playerCollision(Event e) {
                 std::cout << "x intercept: " << xIntersections[xIntersectIdx].x << ", " << xIntersections[xIntersectIdx].y << std::endl;
             }
             else if (yIntersects) {
-                props.SetProperty(PropertyType::Position, id, yIntersections[yIntersectIdx] - 
-                    Vector2D{size.x * (yIntersectIdx == 1), size.y * float(vel.y > 0)} +
-                    Vector2D{vel.x * float(dt), 2.0f * float((vel.y < 0) - (vel.y > 0))});
                 props.SetProperty(PropertyType::Velocity, id, Vector2D{vel.x, 0});
+                if (vel.y > 0) {
+                    props.SetProperty(PropertyType::CurrentFloor, id, otherID);
+                }
+                if (abs(vel.y * dt) > 2.0f) {
+                    props.SetProperty(PropertyType::Position, id, yIntersections[yIntersectIdx] - 
+                        Vector2D{size.x * (yIntersectIdx == 1), size.y * float(vel.y > 0)} +
+                        Vector2D{vel.x * float(dt), 2.0f * float((vel.y < 0) - (vel.y > 0))});
+                }
                 std::cout << "y intercept: " << yIntersections[yIntersectIdx].x << ", " << yIntersections[yIntersectIdx].y << std::endl;
             }
         }
@@ -152,6 +162,10 @@ void playerCollision(Event e) {
 
 void playerCollisionExit(Event e) {
     int id = e.raiserID;
+    int otherID = std::get<int>(e.parameters["Other ID"]);
+    if (props.GetProperty<int>(PropertyType::CurrentFloor, id) == otherID) {
+        props.SetProperty(PropertyType::CurrentFloor, id, -1);
+    }
     std::cout << "exited" << std::endl;
 }
 
@@ -161,9 +175,15 @@ void playerPhysicsUpdate(Event e) {
     Vector2D& prevPos = props.GetProperty<Vector2D>(PropertyType::PrevPosition, id);
     Vector2D& vel = props.GetProperty<Vector2D>(PropertyType::Velocity, id);
     double dt = std::get<double>(e.parameters["Delta Time"]);
-    vel.y -= Physics::getGravity() * dt;
     prevPos = pos;
-    pos += vel * dt;
+    if (props.GetProperty<int>(PropertyType::CurrentFloor, id) == -1) {
+        vel.y -= Physics::getGravity() * dt;
+        pos.y += vel.y * dt;
+    }
+    else if (vel.y < 0) {
+        pos.y += vel.y * dt;
+    }
+    pos.x += vel.x * dt;
     if (prevPos == pos) {
         props.SetProperty(PropertyType::MovedLastFrame, id, false);
     }
@@ -339,6 +359,7 @@ int readplayerConnectionData(void * message) {
         vals.emplace_back(std::pair{PropertyType::CollideReactive, true});
         vals.emplace_back(std::pair{PropertyType::Alive, true});
         vals.emplace_back(std::pair{PropertyType::MovedLastFrame, true});
+        vals.emplace_back(std::pair{PropertyType::CurrentFloor, -1});
     return createObj(vals.data(), vals.size(), eSubData.data(), eSubData.size());
 }
 
@@ -481,7 +502,7 @@ void physicsProcess(double dt) {
 
 void physicsWorker() {
     Physics Physics;
-    Physics::setGravity(-50.0);
+    Physics::setGravity(-150.0);
     const uint64_t intervalNS = MSToNS(serverWaitInterval);
     uint64_t nextTick = SDL_GetTicksNS();
 
