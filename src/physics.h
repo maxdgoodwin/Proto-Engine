@@ -11,7 +11,7 @@ class Physics {
     static void setGravity(const float gravity) {gravityWeight = gravity;};
     static float getGravity() {return gravityWeight;};
     static bool collisionCheck(Vector2D posA, Vector2D posB, Vector2D sizeA, Vector2D sizeB);
-    static void collisionProcess(Properties& props, EventManager& eManager);
+    static void collisionProcess(Properties& props, EventManager& eManager, double dt);
     static void clearACollision(int idA, int idB);
 
     private:

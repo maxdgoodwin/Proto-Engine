@@ -63,7 +63,7 @@ void renderEntities(SDL_Renderer * renderer, objectRenderData *renderArray, int 
             }
             else {
                 //handle rendered but spriteless objects
-                SDL_FRect whiteRect = {renderArray[i].position.x, renderArray[i].position.y, renderArray->size.x, renderArray->size.y};
+                SDL_FRect whiteRect = {renderArray[i].position.x, renderArray[i].position.y, renderArray[i].size.x, renderArray[i].size.y};
                 SDL_RenderFillRect(renderer, &whiteRect);
             }
         }

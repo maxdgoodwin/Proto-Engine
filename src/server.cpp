@@ -75,9 +75,7 @@ void playerCollision(Event e) {
     int id = e.raiserID;
     double otherID = std::get<int>(e.parameters["Other ID"]);
     if (props.PropertyMapContains(PropertyType::PhysicsReactive, otherID)) {
-        Vector2D vel = props.GetProperty<Vector2D>(PropertyType::Velocity, id);
-        Vector2D otherVel = props.GetProperty<Vector2D>(PropertyType::Velocity, otherID);
-        props.SetProperty(PropertyType::Velocity, id, vel + otherVel);
+        
     }
     else {
         Vector2D vel = props.GetProperty<Vector2D>(PropertyType::Velocity, id);
@@ -90,43 +88,64 @@ void playerCollision(Event e) {
         float otherLeft = otherPos.x;
         float otherRight = otherPos.x + otherSize.x;
         if (otherPos.x != prevPos.x) {
-            if (vel.y == 0) {
-                //0 is the top corner 1 is the bottom corner
-                Vector2D xIntersections[2];
-                float distance;
-                Vector2D size = props.GetProperty<Vector2D>(PropertyType::WorldSize, id);
-                //player moving right
-                if (vel.x > 0) {
-                    distance = otherPos.x - (prevPos.x + size.x);
+            //0 is the top corner 1 is the bottom corner
+            Vector2D xIntersections[2];
+            Vector2D yIntersections[2];
+            float xDistance = (otherPos.x + otherSize.x * float(vel.x < 0)) - (prevPos.x + size.x * float(vel.x > 0));
+            float yDistance = (otherPos.y + otherSize.y * float(vel.y < 0)) - (prevPos.y + size.y * float(vel.y > 0));
+            xIntersections[0] = (prevPos + Vector2D{size.x * float(vel.x > 0), 0}) + vel.normalized() * xDistance;
+            xIntersections[1] = (prevPos + Vector2D{size.x * float(vel.x > 0), size.y}) + vel.normalized() * xDistance;
+            yIntersections[0] = (prevPos + Vector2D{0, size.y * float(vel.y > 0)}) + vel.normalized() * yDistance;
+            yIntersections[1] = (prevPos + Vector2D{size.x, size.y * float(vel.y > 0)}) + vel.normalized() * yDistance;
+            bool xIntersects = false;
+            bool yIntersects = false;
+            int xIntersectIdx = 0;
+            int yIntersectIdx = 0;
+            for (int i = 0; i < 2; i++) {
+                if (xIntersections[i].y >= otherTop && xIntersections[i].y <= otherBot) {
+                    xIntersects = true;
+                    xIntersectIdx = i;
                 }
-                //player moving left
-                else {
-                    distance = (otherPos.x + otherSize.x) - prevPos.x;
-                }
-                xIntersections[0] = (prevPos + Vector2D{size.x * (vel.x > 0), 0}) + vel.normalized() * distance;
-                xIntersections[1] = (prevPos + Vector2D{size.x * (vel.x > 0), size.y}) + vel.normalized() * distance;
-                bool intersects = false;
-                int intersectIdx = 0;
-                for (int i = 0; i < 2; i++) {
-                    if (xIntersections[i].y >= otherTop && xIntersections[i].y <= otherBot) {
-                        intersects = true;
-                        intersectIdx = i;
-                    }
-                }
-                if (intersects) {
-                    props.SetProperty(PropertyType::Position, id, xIntersections[intersectIdx] - 
-                        Vector2D{size.x * (vel.x > 0), size.y * (intersectIdx == 1)} +
-                        Vector2D{3.0f * ((vel.x < 0) - (vel.x > 0)), vel.y});
-                        Vector2D newPos = props.GetProperty<Vector2D>(PropertyType::Position, id);
-                    std::cout << "new position: " << newPos.x << ", " << newPos.y << std::endl;
-                    std::cout << "x intercept: " << xIntersections[intersectIdx].x << ", " << xIntersections[intersectIdx].y << std::endl;
-                    std::cout << "distance: " << distance << std::endl;
-                    props.SetProperty(PropertyType::Velocity, id, Vector2D{0, vel.y});
-                    std::cout << "sideways collision" <<  std::endl;
+                if (yIntersections[i].x >= otherLeft && yIntersections[i].x <= otherRight) {
+                    yIntersects = true;
+                    yIntersectIdx = i;
                 }
             }
+            double dt = std::get<double>(e.parameters["Delta Time"]);
+            if (xIntersects && yIntersects) {
+                //check if the y intersect occurs before the x
+                if (abs(yDistance / vel.normalized().y) < abs(xDistance / vel.normalized().x)) {
+                    props.SetProperty(PropertyType::Position, id, yIntersections[yIntersectIdx] - 
+                        Vector2D{size.x * float(yIntersectIdx == 1), size.y * float(vel.y > 0)} +
+                        Vector2D{vel.x * float(dt), 2.0f * float((vel.y < 0) - (vel.y > 0))});
+                    props.SetProperty(PropertyType::Velocity, id, Vector2D{vel.x, 0});
+                    std::cout << "y intercept: " << yIntersections[yIntersectIdx].x << ", " << yIntersections[yIntersectIdx].y << std::endl;
+                }
+                else {
+                    props.SetProperty(PropertyType::Position, id, xIntersections[xIntersectIdx] - 
+                        Vector2D{size.x * float(vel.x > 0), size.y * (xIntersectIdx == 1)} +
+                        Vector2D{2.0f * float((vel.x < 0) - (vel.x > 0)), vel.y * float(dt)});
+                    props.SetProperty(PropertyType::Velocity, id, Vector2D{0, vel.y});
+                    std::cout << "x intercept: " << xIntersections[xIntersectIdx].x << ", " << xIntersections[xIntersectIdx].y << std::endl;
+                }
+            }
+            else if (xIntersects) {
+                props.SetProperty(PropertyType::Position, id, xIntersections[xIntersectIdx] - 
+                    Vector2D{size.x * float(vel.x > 0), size.y * (xIntersectIdx == 1)} +
+                    Vector2D{2.0f * float((vel.x < 0) - (vel.x > 0)), vel.y * float(dt)});
+                props.SetProperty(PropertyType::Velocity, id, Vector2D{0, vel.y});
+                std::cout << "x intercept: " << xIntersections[xIntersectIdx].x << ", " << xIntersections[xIntersectIdx].y << std::endl;
+            }
+            else if (yIntersects) {
+                props.SetProperty(PropertyType::Position, id, yIntersections[yIntersectIdx] - 
+                    Vector2D{size.x * (yIntersectIdx == 1), size.y * float(vel.y > 0)} +
+                    Vector2D{vel.x * float(dt), 2.0f * float((vel.y < 0) - (vel.y > 0))});
+                props.SetProperty(PropertyType::Velocity, id, Vector2D{vel.x, 0});
+                std::cout << "y intercept: " << yIntersections[yIntersectIdx].x << ", " << yIntersections[yIntersectIdx].y << std::endl;
+            }
         }
-        
+        Vector2D newPos = props.GetProperty<Vector2D>(PropertyType::Position, id);
+        std::cout << "new position: " << newPos.x << ", " << newPos.y << std::endl;
     }
     std::cout << "collided" << std::endl;
 }
@@ -462,7 +481,7 @@ void physicsProcess(double dt) {
 
 void physicsWorker() {
     Physics Physics;
-    Physics::setGravity(0.0);
+    Physics::setGravity(-50.0);
     const uint64_t intervalNS = MSToNS(serverWaitInterval);
     uint64_t nextTick = SDL_GetTicksNS();
 
@@ -479,7 +498,7 @@ void physicsWorker() {
             double dt = global.ds();
             physicsProcess(dt);
             update(dt);
-            Physics::collisionProcess(props, eventManager);
+            Physics::collisionProcess(props, eventManager, dt);
 
             activeThreads--;
         }
@@ -570,7 +589,8 @@ int main() {
     // Bind the socket to a local host port(same as client's)
     responder.bind("tcp://*:" + std::to_string(portNumber));
     std::cout << "waiting for players" <<std::endl;
-    createBarrier({200, 400}, {200, 200});
+    createBarrier({0, 1000}, {1800, 200});
+    createBarrier({300, 600}, {200, 200});
     
     while (running) {
         // increase port number for each worker
