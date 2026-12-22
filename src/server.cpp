@@ -63,14 +63,71 @@ void changeAnimation(Event e) {
     int id = e.raiserID;
     FrameData& info = props.GetProperty<FrameData>(PropertyType::FrameInfo, id);
     int newAnim = std::get<int>(e.parameters["New Animation"]);
-    bool flippedSprite = std::get<bool>(e.parameters["Flipped Sprite"]);
+    int flippedSprite = std::get<int>(e.parameters["Flipped Sprite"]);
+    if (flippedSprite == 0 || flippedSprite == 1) {
+        info.flipped = flippedSprite;
+    }
     info.currentAnimation = newAnim;
     info.currentFrame = 0;
-    info.flipped = flippedSprite;
 }
 
 void playerCollision(Event e) {
     int id = e.raiserID;
+    double otherID = std::get<int>(e.parameters["Other ID"]);
+    if (props.PropertyMapContains(PropertyType::PhysicsReactive, otherID)) {
+        Vector2D vel = props.GetProperty<Vector2D>(PropertyType::Velocity, id);
+        Vector2D otherVel = props.GetProperty<Vector2D>(PropertyType::Velocity, otherID);
+        props.SetProperty(PropertyType::Velocity, id, vel + otherVel);
+    }
+    else {
+        Vector2D vel = props.GetProperty<Vector2D>(PropertyType::Velocity, id);
+        Vector2D size = props.GetProperty<Vector2D>(PropertyType::WorldSize, id);
+        Vector2D prevPos = props.GetProperty<Vector2D>(PropertyType::PrevPosition, id);
+        Vector2D otherPos = props.GetProperty<Vector2D>(PropertyType::Position, otherID);
+        Vector2D otherSize = props.GetProperty<Vector2D>(PropertyType::WorldSize, otherID);
+        float otherTop = otherPos.y;
+        float otherBot = otherPos.y + otherSize.y;
+        float otherLeft = otherPos.x;
+        float otherRight = otherPos.x + otherSize.x;
+        if (otherPos.x != prevPos.x) {
+            if (vel.y == 0) {
+                //0 is the top corner 1 is the bottom corner
+                Vector2D xIntersections[2];
+                float distance;
+                Vector2D size = props.GetProperty<Vector2D>(PropertyType::WorldSize, id);
+                //player moving right
+                if (vel.x > 0) {
+                    distance = otherPos.x - (prevPos.x + size.x);
+                }
+                //player moving left
+                else {
+                    distance = (otherPos.x + otherSize.x) - prevPos.x;
+                }
+                xIntersections[0] = (prevPos + Vector2D{size.x * (vel.x > 0), 0}) + vel.normalized() * distance;
+                xIntersections[1] = (prevPos + Vector2D{size.x * (vel.x > 0), size.y}) + vel.normalized() * distance;
+                bool intersects = false;
+                int intersectIdx = 0;
+                for (int i = 0; i < 2; i++) {
+                    if (xIntersections[i].y >= otherTop && xIntersections[i].y <= otherBot) {
+                        intersects = true;
+                        intersectIdx = i;
+                    }
+                }
+                if (intersects) {
+                    props.SetProperty(PropertyType::Position, id, xIntersections[intersectIdx] - 
+                        Vector2D{size.x * (vel.x > 0), size.y * (intersectIdx == 1)} +
+                        Vector2D{3.0f * ((vel.x < 0) - (vel.x > 0)), vel.y});
+                        Vector2D newPos = props.GetProperty<Vector2D>(PropertyType::Position, id);
+                    std::cout << "new position: " << newPos.x << ", " << newPos.y << std::endl;
+                    std::cout << "x intercept: " << xIntersections[intersectIdx].x << ", " << xIntersections[intersectIdx].y << std::endl;
+                    std::cout << "distance: " << distance << std::endl;
+                    props.SetProperty(PropertyType::Velocity, id, Vector2D{0, vel.y});
+                    std::cout << "sideways collision" <<  std::endl;
+                }
+            }
+        }
+        
+    }
     std::cout << "collided" << std::endl;
 }
 
@@ -102,7 +159,7 @@ void moveRight(Event e) {
     vel.x = 300;
     std::vector<eventPacket> eventProperties;
     eventProperties.emplace_back(eventPacket{"New Animation", 1});
-    eventProperties.emplace_back(eventPacket{"Flipped Sprite", false});
+    eventProperties.emplace_back(eventPacket{"Flipped Sprite", int(false)});
     eventManager.deferQueueEvent(Event("ChangeAnimation", id, eventProperties.size(), eventProperties.data(), SDL_GetTicksNS()));
 }
 
@@ -112,7 +169,26 @@ void moveLeft(Event e) {
     vel.x = -300;
     std::vector<eventPacket> eventProperties;
     eventProperties.emplace_back(eventPacket{"New Animation", 1});
-    eventProperties.emplace_back(eventPacket{"Flipped Sprite", true});
+    eventProperties.emplace_back(eventPacket{"Flipped Sprite", int(true)});
+    eventManager.deferQueueEvent(Event("ChangeAnimation", id, eventProperties.size(), eventProperties.data(), SDL_GetTicksNS()));
+}
+
+void moveUp(Event e) {
+    int id = e.raiserID;
+    Vector2D& vel = props.GetProperty<Vector2D>(PropertyType::Velocity, id);
+    vel.y = -300;
+    std::vector<eventPacket> eventProperties;
+    eventProperties.emplace_back(eventPacket{"New Animation", 1});
+    eventProperties.emplace_back(eventPacket{"Flipped Sprite", 2});
+    eventManager.deferQueueEvent(Event("ChangeAnimation", id, eventProperties.size(), eventProperties.data(), SDL_GetTicksNS()));
+}
+void moveDown(Event e) {
+    int id = e.raiserID;
+    Vector2D& vel = props.GetProperty<Vector2D>(PropertyType::Velocity, id);
+    vel.y = 300;
+    std::vector<eventPacket> eventProperties;
+    eventProperties.emplace_back(eventPacket{"New Animation", 1});
+    eventProperties.emplace_back(eventPacket{"Flipped Sprite", 2});
     eventManager.deferQueueEvent(Event("ChangeAnimation", id, eventProperties.size(), eventProperties.data(), SDL_GetTicksNS()));
 }
 
@@ -121,9 +197,11 @@ void releasedRightMovement(Event e) {
     Vector2D& vel = props.GetProperty<Vector2D>(PropertyType::Velocity, id);
     if (vel.x > 0) {
         vel.x = 0;
+    }
+    if (vel.x == 0 && vel.y == 0) {
         std::vector<eventPacket> eventProperties;
         eventProperties.emplace_back(eventPacket{"New Animation", 0});
-        eventProperties.emplace_back(eventPacket{"Flipped Sprite", false});
+        eventProperties.emplace_back(eventPacket{"Flipped Sprite", 2});
         eventManager.deferQueueEvent(Event("ChangeAnimation", id, eventProperties.size(), eventProperties.data(), SDL_GetTicksNS()));
     }
 }
@@ -133,9 +211,39 @@ void releasedLeftMovement(Event e) {
     Vector2D& vel = props.GetProperty<Vector2D>(PropertyType::Velocity, id);
     if (vel.x < 0) {
         vel.x = 0;
+    }
+    if (vel.x == 0 && vel.y == 0) {
         std::vector<eventPacket> eventProperties;
         eventProperties.emplace_back(eventPacket{"New Animation", 0});
-        eventProperties.emplace_back(eventPacket{"Flipped Sprite", true});
+        eventProperties.emplace_back(eventPacket{"Flipped Sprite", 2});
+        eventManager.deferQueueEvent(Event("ChangeAnimation", id, eventProperties.size(), eventProperties.data(), SDL_GetTicksNS()));
+    }
+}
+
+void releasedUpMovement(Event e) {
+    int id = e.raiserID;
+    Vector2D& vel = props.GetProperty<Vector2D>(PropertyType::Velocity, id);
+    if (vel.y < 0) {
+        vel.y = 0;
+    }
+    if (vel.x == 0 && vel.y == 0) {
+        std::vector<eventPacket> eventProperties;
+        eventProperties.emplace_back(eventPacket{"New Animation", 0});
+        eventProperties.emplace_back(eventPacket{"Flipped Sprite", 2});
+        eventManager.deferQueueEvent(Event("ChangeAnimation", id, eventProperties.size(), eventProperties.data(), SDL_GetTicksNS()));
+    }
+}
+
+void releasedDownMovement(Event e) {
+    int id = e.raiserID;
+    Vector2D& vel = props.GetProperty<Vector2D>(PropertyType::Velocity, id);
+    if (vel.y > 0) {
+        vel.y = 0;
+    }
+    if (vel.x == 0 && vel.y == 0) {
+        std::vector<eventPacket> eventProperties;
+        eventProperties.emplace_back(eventPacket{"New Animation", 0});
+        eventProperties.emplace_back(eventPacket{"Flipped Sprite", 2});
         eventManager.deferQueueEvent(Event("ChangeAnimation", id, eventProperties.size(), eventProperties.data(), SDL_GetTicksNS()));
     }
 }
@@ -186,8 +294,12 @@ int readplayerConnectionData(void * message) {
     eSubData.emplace_back(subscriptionData{"PhysicsEvent", playerPhysicsUpdate});
     eSubData.emplace_back(subscriptionData{"Left", moveLeft});
     eSubData.emplace_back(subscriptionData{"Right", moveRight});
+    eSubData.emplace_back(subscriptionData{"Up", moveUp});
+    eSubData.emplace_back(subscriptionData{"Down", moveDown});
     eSubData.emplace_back(subscriptionData{"RightReleased", releasedRightMovement});
     eSubData.emplace_back(subscriptionData{"LeftReleased", releasedLeftMovement});
+    eSubData.emplace_back(subscriptionData{"UpReleased", releasedUpMovement});
+    eSubData.emplace_back(subscriptionData{"DownReleased", releasedDownMovement});
     eSubData.emplace_back(subscriptionData{"CollisionEvent", playerCollision});
     eSubData.emplace_back(subscriptionData{"CollisionExit", playerCollisionExit});
     std::vector<std::pair<PropertyType, PropertyValue>> vals;
@@ -209,6 +321,16 @@ int readplayerConnectionData(void * message) {
         vals.emplace_back(std::pair{PropertyType::Alive, true});
         vals.emplace_back(std::pair{PropertyType::MovedLastFrame, true});
     return createObj(vals.data(), vals.size(), eSubData.data(), eSubData.size());
+}
+
+void createBarrier(Vector2D pos, Vector2D size) {
+    std::vector<std::pair<PropertyType, PropertyValue>> vals;
+        vals.emplace_back(std::pair{PropertyType::Position, pos});
+        vals.emplace_back(std::pair{PropertyType::WorldSize, size});
+        vals.emplace_back(std::pair{PropertyType::Sprite, 0});
+        vals.emplace_back(std::pair{PropertyType::CollisionLayer, CollisionLayers::One});
+        vals.emplace_back(std::pair{PropertyType::CollisionMask, CollisionLayers::One});
+    createObj(vals.data(), vals.size());
 }
 
 void readInputPacket(Event* eventList, int eventListSize, int ID) {
@@ -346,7 +468,6 @@ void physicsWorker() {
 
     while (running) {
         nextTick += intervalNS;
-
         {
             std::unique_lock<std::mutex> lock(mtx);
             deletedObjects.wait(lock, [] {
@@ -379,14 +500,12 @@ void eventWorker() {
 
     while (running) {
         nextTick += intervalNS;
-
         {
             std::unique_lock<std::mutex> lock(mtx);
             deletedObjects.wait(lock, [] {
                 return objectsWaitingOnDeletion.empty() || !running;
             });
             activeThreads++;
-
             eventManager.processEvents(global.getTime());
 
             activeThreads--;
@@ -451,6 +570,7 @@ int main() {
     // Bind the socket to a local host port(same as client's)
     responder.bind("tcp://*:" + std::to_string(portNumber));
     std::cout << "waiting for players" <<std::endl;
+    createBarrier({200, 400}, {200, 200});
     
     while (running) {
         // increase port number for each worker
@@ -459,7 +579,7 @@ int main() {
         responder.recv(message, zmq::recv_flags::none);
         // create entity from join info
         std::unique_lock<std::mutex> lock(mtx);
-        deletedObjects.wait(lock, [] { return objectsWaitingOnDeletion.empty();});
+        deletedObjects.wait(lock, [] { return objectsWaitingOnDeletion.empty() || !running;});
         int id = readplayerConnectionData(message.data());
         // create worker thread with the shared context and new port number
         std::thread clientWorkerThread(clientWorker, std::ref(context), portNumber, id);
@@ -482,6 +602,7 @@ int main() {
     running = false;
     deletedObjects.notify_all();
     threadsInactive.notify_all();
+    std::cout << "all threads notified" << std::endl;
     if (physicsThread.joinable()) physicsThread.join();
     if (eventThread.joinable()) eventThread.join();
     if (deletionThread.joinable()) deletionThread.join();

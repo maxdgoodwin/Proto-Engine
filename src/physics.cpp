@@ -44,10 +44,11 @@ bool Physics::collisionCheck(Vector2D posA, Vector2D posB, Vector2D sizeA, Vecto
     return aMinX <= bMaxX && aMaxX >= bMinX && aMinY >= bMaxY && aMaxY <= bMinY;
 }
 
+uint32_t splitThreshold;
+uint32_t maxBranchDepth;
+
 class QuadTree {
     private:
-        uint32_t splitThreshold;
-        uint32_t maxBranchDepth;
         std::vector<std::pair<int, std::pair<Vector2D, Vector2D>>> objectsToSort;
         std::vector<std::pair<int, std::pair<Vector2D, Vector2D>>> objectsWithin;
         uint32_t currentBranchDepth;
@@ -60,9 +61,9 @@ class QuadTree {
         QuadTree(const QuadTree&) = delete;
         QuadTree& operator=(const QuadTree&) = delete;
 
-        QuadTree(uint32_t splitThreshold, uint32_t maxBranchDepth, uint32_t currentBranchDepth, Vector2D pos, Vector2D size): 
-            splitThreshold(splitThreshold), maxBranchDepth(maxBranchDepth), currentBranchDepth(currentBranchDepth),
-            children{nullptr, nullptr, nullptr, nullptr}, childrenSize(0), position(pos), size(size) {
+        QuadTree(uint32_t currentBranchDepth, Vector2D pos, Vector2D size): 
+            currentBranchDepth(currentBranchDepth), children{nullptr, nullptr, nullptr, nullptr}, 
+            childrenSize(0), position(pos), size(size) {
                 objectsWithin.reserve(splitThreshold);
         }
 
@@ -89,14 +90,14 @@ class QuadTree {
                     Vector2D gameObjSize = posAndSize.second;
                     if (Physics::collisionCheck(gameObjPos, position, gameObjSize, size / 2)) {
                         if (children[0] == nullptr) {
-                            children[0] = new QuadTree(splitThreshold, maxBranchDepth, currentBranchDepth + 1, position, size / 2);
+                            children[0] = new QuadTree(currentBranchDepth + 1, position, size / 2);
                             childrenSize++;
                         }
                         children[0]->getObjectsToSortVector().emplace_back(std::pair{ID, std::pair{gameObjPos, gameObjSize}});
                     }
                     if (Physics::collisionCheck(gameObjPos, Vector2D{position.x + size.x / 2, position.y}, gameObjSize, size / 2)) {
                         if (children[1] == nullptr) {
-                            children[1] = new QuadTree(splitThreshold, maxBranchDepth, currentBranchDepth + 1, 
+                            children[1] = new QuadTree(currentBranchDepth + 1, 
                                 Vector2D{position.x + size.x / 2, position.y}, size / 2);
                             childrenSize++;
                         }
@@ -104,7 +105,7 @@ class QuadTree {
                     }
                     if (Physics::collisionCheck(gameObjPos, Vector2D{position.x, position.y + size.y / 2}, gameObjSize, size / 2)) {
                         if (children[2] == nullptr) {
-                            children[2] = new QuadTree(splitThreshold, maxBranchDepth, currentBranchDepth + 1, 
+                            children[2] = new QuadTree(currentBranchDepth + 1, 
                             Vector2D{position.x, position.y + size.y / 2}, size / 2);
                             childrenSize++;
                         }
@@ -113,7 +114,7 @@ class QuadTree {
                     if (Physics::collisionCheck(gameObjPos, Vector2D{position.x + size.x / 2, position.y + size.y / 2}, gameObjSize, size / 2)) {
                         
                         if (children[3] == nullptr) {
-                            children[3] = new QuadTree(splitThreshold, maxBranchDepth, currentBranchDepth + 1, 
+                            children[3] = new QuadTree(currentBranchDepth + 1, 
                             Vector2D{position.x + size.x / 2, position.y + size.y / 2}, size / 2);
                             childrenSize++;
                         }
@@ -160,7 +161,8 @@ class QuadTree {
                 }
             }
             for (auto& gameObj: objectsWithin) {
-                if (props.GetProperty<bool>(PropertyType::MovedLastFrame, gameObj.first)) {
+                if (props.PropertyMapContains(PropertyType::MovedLastFrame, gameObj.first) && 
+                    props.GetProperty<bool>(PropertyType::MovedLastFrame, gameObj.first)) {
                     for (auto& otherGameObj: objectsWithin) {
                         if (gameObj.first != otherGameObj.first && Physics::collisionCheck(gameObj.second.first, otherGameObj.second.first, 
                             gameObj.second.second, otherGameObj.second.second)) {
@@ -191,7 +193,11 @@ class QuadTree {
         }
 };
 
-QuadTree collisionQuadTreeRoot(4, 5, 0, Vector2D{0, 0}, Vector2D{1920, 1080});
+QuadTree collisionQuadTreeRoot(0, Vector2D{0, 0}, Vector2D{1920, 1080});
+
+void Physics::clearACollision(int idA, int idB) {
+    lastFrameCollisionPairs.erase(makePairKey(idA, idB));
+}
 
 void Physics::collisionProcess(Properties& props, EventManager& eManager) {
     collisionQuadTreeRoot.getObjectsToSortVector().clear();
@@ -209,8 +215,10 @@ void Physics::collisionProcess(Properties& props, EventManager& eManager) {
         if (currentFrameCollisionPairs.find(*it) == currentFrameCollisionPairs.end()) {
             int idA = getPairKeyVal(true, *it);
             int idB = getPairKeyVal(false, *it);
-            if (props.GetProperty<bool>(PropertyType::MovedLastFrame, idA) || 
-                props.GetProperty<bool>(PropertyType::MovedLastFrame, idB)) {
+            if ((props.PropertyMapContains(PropertyType::MovedLastFrame, idA) && 
+                props.GetProperty<bool>(PropertyType::MovedLastFrame, idA)) || 
+                (props.PropertyMapContains(PropertyType::MovedLastFrame, idB) && 
+                props.GetProperty<bool>(PropertyType::MovedLastFrame, idB))) {
 
                 if (props.PropertyMapContains(PropertyType::CollideReactive, idA)) {
                     eventPacket eP = {"Other ID", idB};

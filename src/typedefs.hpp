@@ -18,6 +18,9 @@ struct Vector2D {
     }
 
     Vector2D normalized() {
+        if (x == 0 && y == 0) {
+            return Vector2D{0, 0};
+        }
         float mag = std::sqrt(x*x + y*y);
         Vector2D norm = {x/mag, y/mag};
         return norm;

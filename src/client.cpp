@@ -63,6 +63,8 @@ void renderEntities(SDL_Renderer * renderer, objectRenderData *renderArray, int 
             }
             else {
                 //handle rendered but spriteless objects
+                SDL_FRect whiteRect = {renderArray[i].position.x, renderArray[i].position.y, renderArray->size.x, renderArray->size.y};
+                SDL_RenderFillRect(renderer, &whiteRect);
             }
         }
         else {
@@ -107,6 +109,8 @@ void renderEntities(SDL_Renderer * renderer, objectRenderData *renderArray, int 
 void setupInputBindings(InputManager& input) {
     input.bindKey(SDL_SCANCODE_A, "Left", InputManager::InputType::Holdable);
     input.bindKey(SDL_SCANCODE_D, "Right", InputManager::InputType::Holdable);
+    input.bindKey(SDL_SCANCODE_W, "Up", InputManager::InputType::Holdable);
+    input.bindKey(SDL_SCANCODE_S, "Down", InputManager::InputType::Holdable);
 }
 
 int main() {
