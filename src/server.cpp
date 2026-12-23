@@ -32,6 +32,7 @@ std::queue<int> objectsWaitingOnDeletion;
 std::atomic<int> activeThreads{0};
 float screenResWidth = 1920;
 float screenResHeight = 1080;
+const float epsilon = 0.5f;
 
 void handleSignal(int) {
     running = false;
@@ -80,84 +81,74 @@ void playerCollision(Event e) {
     else {
         Vector2D vel = props.GetProperty<Vector2D>(PropertyType::Velocity, id);
         Vector2D size = props.GetProperty<Vector2D>(PropertyType::WorldSize, id);
-        Vector2D prevPos = props.GetProperty<Vector2D>(PropertyType::PrevPosition, id);
+        Vector2D prevPos = std::get<Vector2D>(e.parameters["PrevPos"]);
         Vector2D otherPos = props.GetProperty<Vector2D>(PropertyType::Position, otherID);
         Vector2D otherSize = props.GetProperty<Vector2D>(PropertyType::WorldSize, otherID);
-        float otherTop = otherPos.y;
-        float otherBot = otherPos.y + otherSize.y;
-        float otherLeft = otherPos.x;
-        float otherRight = otherPos.x + otherSize.x;
-        if (otherPos.x != prevPos.x) {
-            //0 is the top corner 1 is the bottom corner
-            Vector2D xIntersections[2];
-            Vector2D yIntersections[2];
-            float xDistance = (otherPos.x + otherSize.x * float(vel.x < 0)) - (prevPos.x + size.x * float(vel.x > 0));
-            float yDistance = (otherPos.y + otherSize.y * float(vel.y < 0)) - (prevPos.y + size.y * float(vel.y > 0));
-            xIntersections[0] = (prevPos + Vector2D{size.x * float(vel.x > 0), 0}) + vel.normalized() * xDistance;
-            xIntersections[1] = (prevPos + Vector2D{size.x * float(vel.x > 0), size.y}) + vel.normalized() * xDistance;
-            yIntersections[0] = (prevPos + Vector2D{0, size.y * float(vel.y > 0)}) + vel.normalized() * yDistance;
-            yIntersections[1] = (prevPos + Vector2D{size.x, size.y * float(vel.y > 0)}) + vel.normalized() * yDistance;
-            bool xIntersects = false;
-            bool yIntersects = false;
-            int xIntersectIdx = 0;
-            int yIntersectIdx = 0;
-            for (int i = 0; i < 2; i++) {
-                if (xIntersections[i].y >= otherTop && xIntersections[i].y <= otherBot) {
-                    xIntersects = true;
-                    xIntersectIdx = i;
-                }
-                if (yIntersections[i].x >= otherLeft && yIntersections[i].x <= otherRight) {
-                    yIntersects = true;
-                    yIntersectIdx = i;
-                }
+        double dt = std::get<double>(e.parameters["Delta Time"]);
+        float xDistance;
+        if (vel.x > 0) {
+            xDistance = otherPos.x - (prevPos.x + size.x);
+        }
+        else if (vel.x < 0) {
+            xDistance = (otherPos.x + otherSize.x) - prevPos.x;
+        }
+        else {
+            xDistance = 0.0;
+        }
+        float yDistance;
+        if (vel.y > 0) {
+            yDistance = otherPos.y - (prevPos.y + size.y);
+            std::cout << "otherpos: " << otherPos.x << ", " << otherPos.y << std::endl;
+            std::cout << "Prevpos: " << prevPos.x + size.x << ", " << prevPos.y + size.y << std::endl;
+        }
+        else if (vel.y < 0) {
+            yDistance = (otherPos.y + otherSize.y) - prevPos.y;
+            std::cout << "less than" << std::endl;
+        }
+        else {
+            yDistance = 0.0;
+        }
+        float xIntersectTime;
+        if (vel.x != 0.0f) {
+            xIntersectTime = xDistance / vel.x;
+        }
+        else {
+            xIntersectTime = INFINITY;
+        }
+        float yIntersectTime;
+        if (vel.y != 0.0f) {
+            yIntersectTime = yDistance / vel.y;
+        }
+        else {
+            yIntersectTime = INFINITY;
+        }
+        Vector2D xIntersection = prevPos + vel * xIntersectTime;
+        Vector2D yIntersection = prevPos + vel * yIntersectTime;
+        std::cout << "x intersect time: " << xIntersectTime << ", " << dt << std::endl;
+        std::cout << "y intersect time: " << yIntersectTime << ", " << dt << std::endl;
+        bool xIntersects = (vel.x != 0.0f) && (xIntersectTime >= -0.025f && xIntersectTime <= dt + 0.025) &&
+                (xIntersection.y + size.y > otherPos.y && xIntersection.y < otherPos.y + otherSize.y);
+        bool yIntersects = (vel.y != 0.0f) && (yIntersectTime >= -0.025f && yIntersectTime <= dt + 0.025) &&
+                (yIntersection.x + size.x > otherPos.x && yIntersection.x < otherPos.x + otherSize.x);
+        if (xIntersects && (!yIntersects || abs(xIntersectTime) < abs(yIntersectTime))) {
+            float push = (vel.x > 0) ? -epsilon : epsilon;
+            props.SetProperty(PropertyType::Position, id, Vector2D{xIntersection.x + push, prevPos.y + vel.y * float(dt)});
+            props.SetProperty(PropertyType::Velocity, id, Vector2D{0.0f, vel.y});
+            std::cout << "wall collision" << std::endl;
+        } else if (yIntersects) {
+            float push = (vel.y > 0) ? -epsilon : epsilon;
+            props.SetProperty(PropertyType::Velocity, id, Vector2D{vel.x, 0.0f});
+            if (vel.y > 0) {
+                props.SetProperty(PropertyType::CurrentFloor, id, otherID);
+                props.SetProperty(PropertyType::Position, id, Vector2D{prevPos.x + vel.x * float(dt), otherPos.y - size.y});
+                std::cout << "floor collision" << std::endl;
             }
-            double dt = std::get<double>(e.parameters["Delta Time"]);
-            if (xIntersects && yIntersects) {
-                //check if the y intersect occurs before the x
-                if (abs(yDistance / vel.normalized().y) < abs(xDistance / vel.normalized().x)) {
-                    props.SetProperty(PropertyType::Velocity, id, Vector2D{vel.x, 0});
-                    if (vel.y > 0) {
-                        props.SetProperty(PropertyType::CurrentFloor, id, otherID);
-                    }
-                    else if (abs(vel.y) * dt > 2.0f) {
-                        props.SetProperty(PropertyType::Position, id, yIntersections[yIntersectIdx] - 
-                            Vector2D{size.x * float(yIntersectIdx == 1), size.y * float(vel.y > 0)} +
-                            Vector2D{vel.x * float(dt), 2.0f * float((vel.y < 0) - (vel.y > 0))});
-                    }
-                    std::cout << "y intercept: " << yIntersections[yIntersectIdx].x << ", " << yIntersections[yIntersectIdx].y << std::endl;
-                }
-                else {
-                    props.SetProperty(PropertyType::Position, id, xIntersections[xIntersectIdx] - 
-                        Vector2D{size.x * float(vel.x > 0), size.y * (xIntersectIdx == 1)} +
-                        Vector2D{2.0f * float((vel.x < 0) - (vel.x > 0)), vel.y * float(dt)});
-                    props.SetProperty(PropertyType::Velocity, id, Vector2D{0, vel.y});
-                    std::cout << "x intercept: " << xIntersections[xIntersectIdx].x << ", " << xIntersections[xIntersectIdx].y << std::endl;
-                }
-            }
-            else if (xIntersects) {
-                props.SetProperty(PropertyType::Position, id, xIntersections[xIntersectIdx] - 
-                    Vector2D{size.x * float(vel.x > 0), size.y * (xIntersectIdx == 1)} +
-                    Vector2D{2.0f * float((vel.x < 0) - (vel.x > 0)), vel.y * float(dt)});
-                props.SetProperty(PropertyType::Velocity, id, Vector2D{0, vel.y});
-                std::cout << "x intercept: " << xIntersections[xIntersectIdx].x << ", " << xIntersections[xIntersectIdx].y << std::endl;
-            }
-            else if (yIntersects) {
-                props.SetProperty(PropertyType::Velocity, id, Vector2D{vel.x, 0});
-                if (vel.y > 0) {
-                    props.SetProperty(PropertyType::CurrentFloor, id, otherID);
-                }
-                if (abs(vel.y * dt) > 2.0f) {
-                    props.SetProperty(PropertyType::Position, id, yIntersections[yIntersectIdx] - 
-                        Vector2D{size.x * (yIntersectIdx == 1), size.y * float(vel.y > 0)} +
-                        Vector2D{vel.x * float(dt), 2.0f * float((vel.y < 0) - (vel.y > 0))});
-                }
-                std::cout << "y intercept: " << yIntersections[yIntersectIdx].x << ", " << yIntersections[yIntersectIdx].y << std::endl;
+            else {
+                props.SetProperty(PropertyType::Position, id, Vector2D{prevPos.x + vel.x * float(dt), yIntersection.y + push});
+                std::cout << "ceiling collision" << std::endl;
             }
         }
-        Vector2D newPos = props.GetProperty<Vector2D>(PropertyType::Position, id);
-        std::cout << "new position: " << newPos.x << ", " << newPos.y << std::endl;
     }
-    std::cout << "collided" << std::endl;
 }
 
 void playerCollisionExit(Event e) {
@@ -165,8 +156,8 @@ void playerCollisionExit(Event e) {
     int otherID = std::get<int>(e.parameters["Other ID"]);
     if (props.GetProperty<int>(PropertyType::CurrentFloor, id) == otherID) {
         props.SetProperty(PropertyType::CurrentFloor, id, -1);
+        std::cout << "lost floor" << std::endl;
     }
-    std::cout << "exited" << std::endl;
 }
 
 void playerPhysicsUpdate(Event e) {
@@ -215,20 +206,13 @@ void moveLeft(Event e) {
 void moveUp(Event e) {
     int id = e.raiserID;
     Vector2D& vel = props.GetProperty<Vector2D>(PropertyType::Velocity, id);
-    vel.y = -300;
-    std::vector<eventPacket> eventProperties;
-    eventProperties.emplace_back(eventPacket{"New Animation", 1});
-    eventProperties.emplace_back(eventPacket{"Flipped Sprite", 2});
-    eventManager.deferQueueEvent(Event("ChangeAnimation", id, eventProperties.size(), eventProperties.data(), SDL_GetTicksNS()));
-}
-void moveDown(Event e) {
-    int id = e.raiserID;
-    Vector2D& vel = props.GetProperty<Vector2D>(PropertyType::Velocity, id);
-    vel.y = 300;
-    std::vector<eventPacket> eventProperties;
-    eventProperties.emplace_back(eventPacket{"New Animation", 1});
-    eventProperties.emplace_back(eventPacket{"Flipped Sprite", 2});
-    eventManager.deferQueueEvent(Event("ChangeAnimation", id, eventProperties.size(), eventProperties.data(), SDL_GetTicksNS()));
+    if (props.GetProperty<int>(PropertyType::CurrentFloor, id) != -1) {
+        vel.y = -500;
+        std::vector<eventPacket> eventProperties;
+        eventProperties.emplace_back(eventPacket{"New Animation", 1});
+        eventProperties.emplace_back(eventPacket{"Flipped Sprite", 2});
+        eventManager.deferQueueEvent(Event("ChangeAnimation", id, eventProperties.size(), eventProperties.data(), SDL_GetTicksNS()));
+    }
 }
 
 void releasedRightMovement(Event e) {
@@ -237,7 +221,7 @@ void releasedRightMovement(Event e) {
     if (vel.x > 0) {
         vel.x = 0;
     }
-    if (vel.x == 0 && vel.y == 0) {
+    if (vel.x == 0) {
         std::vector<eventPacket> eventProperties;
         eventProperties.emplace_back(eventPacket{"New Animation", 0});
         eventProperties.emplace_back(eventPacket{"Flipped Sprite", 2});
@@ -251,35 +235,7 @@ void releasedLeftMovement(Event e) {
     if (vel.x < 0) {
         vel.x = 0;
     }
-    if (vel.x == 0 && vel.y == 0) {
-        std::vector<eventPacket> eventProperties;
-        eventProperties.emplace_back(eventPacket{"New Animation", 0});
-        eventProperties.emplace_back(eventPacket{"Flipped Sprite", 2});
-        eventManager.deferQueueEvent(Event("ChangeAnimation", id, eventProperties.size(), eventProperties.data(), SDL_GetTicksNS()));
-    }
-}
-
-void releasedUpMovement(Event e) {
-    int id = e.raiserID;
-    Vector2D& vel = props.GetProperty<Vector2D>(PropertyType::Velocity, id);
-    if (vel.y < 0) {
-        vel.y = 0;
-    }
-    if (vel.x == 0 && vel.y == 0) {
-        std::vector<eventPacket> eventProperties;
-        eventProperties.emplace_back(eventPacket{"New Animation", 0});
-        eventProperties.emplace_back(eventPacket{"Flipped Sprite", 2});
-        eventManager.deferQueueEvent(Event("ChangeAnimation", id, eventProperties.size(), eventProperties.data(), SDL_GetTicksNS()));
-    }
-}
-
-void releasedDownMovement(Event e) {
-    int id = e.raiserID;
-    Vector2D& vel = props.GetProperty<Vector2D>(PropertyType::Velocity, id);
-    if (vel.y > 0) {
-        vel.y = 0;
-    }
-    if (vel.x == 0 && vel.y == 0) {
+    if (vel.x == 0) {
         std::vector<eventPacket> eventProperties;
         eventProperties.emplace_back(eventPacket{"New Animation", 0});
         eventProperties.emplace_back(eventPacket{"Flipped Sprite", 2});
@@ -334,11 +290,8 @@ int readplayerConnectionData(void * message) {
     eSubData.emplace_back(subscriptionData{"Left", moveLeft});
     eSubData.emplace_back(subscriptionData{"Right", moveRight});
     eSubData.emplace_back(subscriptionData{"Up", moveUp});
-    eSubData.emplace_back(subscriptionData{"Down", moveDown});
     eSubData.emplace_back(subscriptionData{"RightReleased", releasedRightMovement});
     eSubData.emplace_back(subscriptionData{"LeftReleased", releasedLeftMovement});
-    eSubData.emplace_back(subscriptionData{"UpReleased", releasedUpMovement});
-    eSubData.emplace_back(subscriptionData{"DownReleased", releasedDownMovement});
     eSubData.emplace_back(subscriptionData{"CollisionEvent", playerCollision});
     eSubData.emplace_back(subscriptionData{"CollisionExit", playerCollisionExit});
     std::vector<std::pair<PropertyType, PropertyValue>> vals;
@@ -409,7 +362,7 @@ int createObjectRenderList(objectRenderData * renderArray) {
     return renderArrayIdx;
 }
 
-void update(double dt) {
+void update(double dt, int64_t globalTime) {
     int length = 0;
     const int* animRegistry = props.GetRegistryPointer(PropertyType::Animated, &length);
     for (int i = 0; i < length; i++) {
@@ -420,7 +373,7 @@ void update(double dt) {
                 std::vector<eventPacket> eventProperties;
                 eventProperties.emplace_back(eventPacket{"Delta Time", dt});
                 eventManager.queueEvent(Event("AnimateEvent", animRegistry[i], eventProperties.size(), eventProperties.data(), 
-                    global.getTime() + secondsToNS(1.0 / rate)));
+                    globalTime + secondsToNS(1.0 / rate)));
                 info.readyToQueueNextFrame = false;
             }
         }
@@ -429,7 +382,7 @@ void update(double dt) {
     for (int i = 0; i < length; i++) {
         if (updateRegistry[i] >= 0) {
             eventPacket eP = {"Delta Time", dt};
-            eventManager.queueEvent(Event("UpdateEvent", updateRegistry[i], 1, &eP, global.getTime()));
+            eventManager.queueEvent(Event("UpdateEvent", updateRegistry[i], 1, &eP, globalTime));
         }
     }
 }
@@ -487,22 +440,20 @@ void clientWorker(zmq::context_t& context, int portNumber, int id) {
     std::cout << "closed responder for player " << id << std::endl;
 }
 
-
-
-void physicsProcess(double dt) {
+void physicsProcess(double dt, int64_t globalTime) {
     int length;
     const int* physRegistry = props.GetRegistryPointer(PropertyType::PhysicsReactive, &length);
     for (int i = 0; i < length; i++) {
         if (physRegistry[i] >= 0) {
             eventPacket eP = {"Delta Time", dt};
-            eventManager.queueEvent(Event("PhysicsEvent", physRegistry[i], 1, &eP, global.getTime()));
+            eventManager.queueEvent(Event("PhysicsEvent", physRegistry[i], 1, &eP, globalTime));
         }
     }
 }
 
 void physicsWorker() {
     Physics Physics;
-    Physics::setGravity(-150.0);
+    Physics::setGravity(-500.0);
     const uint64_t intervalNS = MSToNS(serverWaitInterval);
     uint64_t nextTick = SDL_GetTicksNS();
 
@@ -514,12 +465,12 @@ void physicsWorker() {
                 return objectsWaitingOnDeletion.empty() || !running;
             });
             activeThreads++;
-
             global.update();
             double dt = global.ds();
-            physicsProcess(dt);
-            update(dt);
-            Physics::collisionProcess(props, eventManager, dt);
+            int64_t globalTime = global.getTime();
+            physicsProcess(dt, globalTime);
+            update(dt, globalTime);
+            Physics::collisionProcess(props, eventManager, dt, globalTime);
 
             activeThreads--;
         }
@@ -612,6 +563,7 @@ int main() {
     std::cout << "waiting for players" <<std::endl;
     createBarrier({0, 1000}, {1800, 200});
     createBarrier({300, 600}, {200, 200});
+    createBarrier({700, 800}, {200, 200});
     
     while (running) {
         // increase port number for each worker

@@ -80,6 +80,7 @@ void renderEntities(SDL_Renderer * renderer, objectRenderData *renderArray, int 
     float spriteH = spriteMap[sprite].frameSize.y;
     float worldW = renderArray[clientIdx].size.x;
     float worldH = renderArray[clientIdx].size.y;
+    std::cout << pos.x << ", " << pos.y << std::endl;
     std::string path = spriteMap[sprite].path;
     SDL_FRect srcRect = { /* x(position), y(position), width, height */ 
         (float)(currFrame * spriteW), // current frame we are on
