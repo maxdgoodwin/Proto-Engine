@@ -161,44 +161,41 @@ class QuadTree {
                 }
             }
             for (auto& gameObj: objectsWithin) {
-                if (props.PropertyMapContains(PropertyType::MovedLastFrame, gameObj.first) && 
-                    props.GetProperty<bool>(PropertyType::MovedLastFrame, gameObj.first)) {
-                    for (auto& otherGameObj: objectsWithin) {
-                        if (gameObj.first != otherGameObj.first && Physics::collisionCheck(gameObj.second.first, otherGameObj.second.first, 
-                            gameObj.second.second, otherGameObj.second.second)) {
-                            uint64_t pairKey = makePairKey(gameObj.first, otherGameObj.first);
-                            currentFrameCollisionPairs.insert(pairKey);
-                            //check if this is a new collision
-                            if (lastFrameCollisionPairs.insert(pairKey).second) {
-                                //checks that the game object has a collision function and that it reacts to the colliding
-                                //object's collision layer
-                                if (props.PropertyMapContains(PropertyType::CollideReactive, gameObj.first) 
-                                && (props.GetProperty<int>(PropertyType::CollisionMask, gameObj.first) & 
-                                props.GetProperty<int>(PropertyType::CollisionLayer, otherGameObj.first) != 0)) {
-                                    std::vector<eventPacket> eventProperties;
-                                    eventProperties.emplace_back(eventPacket{"Other ID", otherGameObj.first});
-                                    eventProperties.emplace_back(eventPacket{"Delta Time", dt});
-                                    if (props.PropertyMapContains(PropertyType::PrevPosition, gameObj.first)) {
-                                        eventProperties.emplace_back(eventPacket{"PrevPos", 
-                                            props.GetProperty<Vector2D>(PropertyType::PrevPosition, gameObj.first)});
-                                    }
-                                    eManager.queueEvent(
-                                        Event("CollisionEvent", gameObj.first, eventProperties.size(), eventProperties.data(), globalTime));
+                for (auto& otherGameObj: objectsWithin) {
+                    if (gameObj.first != otherGameObj.first && Physics::collisionCheck(gameObj.second.first, otherGameObj.second.first, 
+                        gameObj.second.second, otherGameObj.second.second)) {
+                        uint64_t pairKey = makePairKey(gameObj.first, otherGameObj.first);
+                        currentFrameCollisionPairs.insert(pairKey);
+                        //check if this is a new collision
+                        if (lastFrameCollisionPairs.insert(pairKey).second) {
+                            //checks that the game object has a collision function and that it reacts to the colliding
+                            //object's collision layer
+                            if (props.PropertyMapContains(PropertyType::CollideReactive, gameObj.first) 
+                            && (props.GetProperty<int>(PropertyType::CollisionMask, gameObj.first) & 
+                            props.GetProperty<int>(PropertyType::CollisionLayer, otherGameObj.first) != 0)) {
+                                std::vector<eventPacket> eventProperties;
+                                eventProperties.emplace_back(eventPacket{"Other ID", otherGameObj.first});
+                                eventProperties.emplace_back(eventPacket{"Delta Time", dt});
+                                if (props.PropertyMapContains(PropertyType::PrevPosition, gameObj.first)) {
+                                    eventProperties.emplace_back(eventPacket{"PrevPos", 
+                                        props.GetProperty<Vector2D>(PropertyType::PrevPosition, gameObj.first)});
                                 }
-                                //same here
-                                if (props.PropertyMapContains(PropertyType::CollideReactive, otherGameObj.first)
-                                && (props.GetProperty<int>(PropertyType::CollisionMask, otherGameObj.first) & 
-                                props.GetProperty<int>(PropertyType::CollisionLayer, gameObj.first) != 0)) {
-                                    std::vector<eventPacket> eventProperties;
-                                    eventProperties.emplace_back(eventPacket{"Other ID", gameObj.first});
-                                    eventProperties.emplace_back(eventPacket{"Delta Time", dt});
-                                    if (props.PropertyMapContains(PropertyType::PrevPosition, gameObj.first)) {
-                                        eventProperties.emplace_back(eventPacket{"PrevPos", 
-                                            props.GetProperty<Vector2D>(PropertyType::PrevPosition, otherGameObj.first)});
-                                    }
-                                    eManager.queueEvent(
-                                        Event("CollisionEvent", otherGameObj.first, eventProperties.size(), eventProperties.data(), globalTime));
+                                eManager.queueEvent(
+                                    Event("CollisionEvent", gameObj.first, eventProperties.size(), eventProperties.data(), globalTime));
+                            }
+                            //same here
+                            if (props.PropertyMapContains(PropertyType::CollideReactive, otherGameObj.first)
+                            && (props.GetProperty<int>(PropertyType::CollisionMask, otherGameObj.first) & 
+                            props.GetProperty<int>(PropertyType::CollisionLayer, gameObj.first) != 0)) {
+                                std::vector<eventPacket> eventProperties;
+                                eventProperties.emplace_back(eventPacket{"Other ID", gameObj.first});
+                                eventProperties.emplace_back(eventPacket{"Delta Time", dt});
+                                if (props.PropertyMapContains(PropertyType::PrevPosition, otherGameObj.first)) {
+                                    eventProperties.emplace_back(eventPacket{"PrevPos", 
+                                        props.GetProperty<Vector2D>(PropertyType::PrevPosition, otherGameObj.first)});
                                 }
+                                eManager.queueEvent(
+                                    Event("CollisionEvent", otherGameObj.first, eventProperties.size(), eventProperties.data(), globalTime));
                             }
                         }
                     }
@@ -211,6 +208,14 @@ QuadTree collisionQuadTreeRoot(0, Vector2D{0, 0}, Vector2D{1920, 1080});
 
 void Physics::clearACollision(int idA, int idB) {
     lastFrameCollisionPairs.erase(makePairKey(idA, idB));
+}
+
+void Physics::removeObject(int id) {
+    for (auto it = lastFrameCollisionPairs.begin(); it != lastFrameCollisionPairs.end(); ) {
+        if (getPairKeyVal(true, *it) == id ||getPairKeyVal(false, *it) == id) {
+            it = lastFrameCollisionPairs.erase(it);
+        }
+    }
 }
 
 void Physics::collisionProcess(Properties& props, EventManager& eManager, double dt, int64_t globalTime) {
@@ -229,24 +234,15 @@ void Physics::collisionProcess(Properties& props, EventManager& eManager, double
         if (currentFrameCollisionPairs.find(*it) == currentFrameCollisionPairs.end()) {
             int idA = getPairKeyVal(true, *it);
             int idB = getPairKeyVal(false, *it);
-            if ((props.PropertyMapContains(PropertyType::MovedLastFrame, idA) && 
-                props.GetProperty<bool>(PropertyType::MovedLastFrame, idA)) || 
-                (props.PropertyMapContains(PropertyType::MovedLastFrame, idB) && 
-                props.GetProperty<bool>(PropertyType::MovedLastFrame, idB))) {
-
-                if (props.PropertyMapContains(PropertyType::CollideReactive, idA)) {
-                    eventPacket eP = {"Other ID", idB};
-                        eManager.queueEvent(Event("CollisionExit", idA, 1, &eP, globalTime));
-                }
-                if (props.PropertyMapContains(PropertyType::CollideReactive, idB)) {
-                    eventPacket eP2 = {"Other ID", idA};
-                        eManager.queueEvent(Event("CollisionExit", idB, 1, &eP2, globalTime));
-                }
-                it = lastFrameCollisionPairs.erase(it);
+            if (props.PropertyMapContains(PropertyType::CollideReactive, idA)) {
+                eventPacket eP = {"Other ID", idB};
+                    eManager.queueEvent(Event("CollisionExit", idA, 1, &eP, globalTime));
             }
-            else {
-                it++;
+            if (props.PropertyMapContains(PropertyType::CollideReactive, idB)) {
+                eventPacket eP2 = {"Other ID", idA};
+                    eManager.queueEvent(Event("CollisionExit", idB, 1, &eP2, globalTime));
             }
+            it = lastFrameCollisionPairs.erase(it);
         } else {
             it++;
         }

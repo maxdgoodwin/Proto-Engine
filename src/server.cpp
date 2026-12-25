@@ -98,12 +98,9 @@ void playerCollision(Event e) {
         float yDistance;
         if (vel.y > 0) {
             yDistance = otherPos.y - (prevPos.y + size.y);
-            std::cout << "otherpos: " << otherPos.x << ", " << otherPos.y << std::endl;
-            std::cout << "Prevpos: " << prevPos.x + size.x << ", " << prevPos.y + size.y << std::endl;
         }
         else if (vel.y < 0) {
             yDistance = (otherPos.y + otherSize.y) - prevPos.y;
-            std::cout << "less than" << std::endl;
         }
         else {
             yDistance = 0.0;
@@ -134,7 +131,8 @@ void playerCollision(Event e) {
             float push = (vel.x > 0) ? -epsilon : epsilon;
             props.SetProperty(PropertyType::Position, id, Vector2D{xIntersection.x + push, prevPos.y + vel.y * float(dt)});
             props.SetProperty(PropertyType::Velocity, id, Vector2D{0.0f, vel.y});
-            std::cout << "wall collision" << std::endl;
+            props.SetProperty(PropertyType::MovedLastFrame, id, true);
+            std::cout << "new pos: " << props.GetProperty<Vector2D>(PropertyType::Position, id).x << ", " << props.GetProperty<Vector2D>(PropertyType::Position, id).y << std::endl;
         } else if (yIntersects) {
             float push = (vel.y > 0) ? -epsilon : epsilon;
             props.SetProperty(PropertyType::Velocity, id, Vector2D{vel.x, 0.0f});
@@ -147,6 +145,7 @@ void playerCollision(Event e) {
                 props.SetProperty(PropertyType::Position, id, Vector2D{prevPos.x + vel.x * float(dt), yIntersection.y + push});
                 std::cout << "ceiling collision" << std::endl;
             }
+            props.SetProperty(PropertyType::MovedLastFrame, id, true);
         }
     }
 }
@@ -158,6 +157,7 @@ void playerCollisionExit(Event e) {
         props.SetProperty(PropertyType::CurrentFloor, id, -1);
         std::cout << "lost floor" << std::endl;
     }
+    std::cout << "exited" << std::endl;
 }
 
 void playerPhysicsUpdate(Event e) {
@@ -215,10 +215,23 @@ void moveUp(Event e) {
     }
 }
 
+void moveDown(Event e) {
+    int id = e.raiserID;
+    Vector2D& vel = props.GetProperty<Vector2D>(PropertyType::Velocity, id);
+    if (props.GetProperty<int>(PropertyType::CurrentFloor, id) != -1) {
+        
+    }
+    vel.y = 300;
+        std::vector<eventPacket> eventProperties;
+        eventProperties.emplace_back(eventPacket{"New Animation", 1});
+        eventProperties.emplace_back(eventPacket{"Flipped Sprite", 2});
+        eventManager.deferQueueEvent(Event("ChangeAnimation", id, eventProperties.size(), eventProperties.data(), SDL_GetTicksNS()));
+}
+
 void releasedRightMovement(Event e) {
     int id = e.raiserID;
     Vector2D& vel = props.GetProperty<Vector2D>(PropertyType::Velocity, id);
-    if (vel.x > 0) {
+    if (vel.x >= 0) {
         vel.x = 0;
     }
     if (vel.x == 0) {
@@ -232,8 +245,36 @@ void releasedRightMovement(Event e) {
 void releasedLeftMovement(Event e) {
     int id = e.raiserID;
     Vector2D& vel = props.GetProperty<Vector2D>(PropertyType::Velocity, id);
-    if (vel.x < 0) {
+    if (vel.x <= 0) {
         vel.x = 0;
+    }
+    if (vel.x == 0) {
+        std::vector<eventPacket> eventProperties;
+        eventProperties.emplace_back(eventPacket{"New Animation", 0});
+        eventProperties.emplace_back(eventPacket{"Flipped Sprite", 2});
+        eventManager.deferQueueEvent(Event("ChangeAnimation", id, eventProperties.size(), eventProperties.data(), SDL_GetTicksNS()));
+    }
+}
+
+void releasedUpMovement(Event e) {
+    int id = e.raiserID;
+    Vector2D& vel = props.GetProperty<Vector2D>(PropertyType::Velocity, id);
+    if (vel.y < 0) {
+        vel.y = 0;
+    }
+    if (vel.x == 0) {
+        std::vector<eventPacket> eventProperties;
+        eventProperties.emplace_back(eventPacket{"New Animation", 0});
+        eventProperties.emplace_back(eventPacket{"Flipped Sprite", 2});
+        eventManager.deferQueueEvent(Event("ChangeAnimation", id, eventProperties.size(), eventProperties.data(), SDL_GetTicksNS()));
+    }
+}
+
+void releasedDownMovement(Event e) {
+    int id = e.raiserID;
+    Vector2D& vel = props.GetProperty<Vector2D>(PropertyType::Velocity, id);
+    if (vel.y > 0) {
+        vel.y = 0;
     }
     if (vel.x == 0) {
         std::vector<eventPacket> eventProperties;
@@ -530,6 +571,7 @@ void deleteWaitingObjects() {
             int ID = objectsWaitingOnDeletion.front();
             eventManager.unsubscribeObject(ID);
             props.DestroyGameObj(ID);
+            Physics::removeObject(ID);
             objectsWaitingOnDeletion.pop();
         }
         deletedObjects.notify_all();

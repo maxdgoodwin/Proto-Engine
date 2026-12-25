@@ -13,6 +13,7 @@ class Physics {
     static bool collisionCheck(Vector2D posA, Vector2D posB, Vector2D sizeA, Vector2D sizeB);
     static void collisionProcess(Properties& props, EventManager& eManager, double dt, int64_t globalTime);
     static void clearACollision(int idA, int idB);
+    static void removeObject(int id);
 
     private:
     static float gravityWeight;
