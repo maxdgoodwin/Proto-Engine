@@ -212,7 +212,7 @@ void Physics::clearACollision(int idA, int idB) {
 
 void Physics::removeObject(int id) {
     for (auto it = lastFrameCollisionPairs.begin(); it != lastFrameCollisionPairs.end(); ) {
-        if (getPairKeyVal(true, *it) == id ||getPairKeyVal(false, *it) == id) {
+        if (getPairKeyVal(true, *it) == id || getPairKeyVal(false, *it) == id) {
             it = lastFrameCollisionPairs.erase(it);
         }
     }
@@ -234,6 +234,7 @@ void Physics::collisionProcess(Properties& props, EventManager& eManager, double
         if (currentFrameCollisionPairs.find(*it) == currentFrameCollisionPairs.end()) {
             int idA = getPairKeyVal(true, *it);
             int idB = getPairKeyVal(false, *it);
+            std::cout << "possible exit: " << idB << std::endl;
             if (props.PropertyMapContains(PropertyType::CollideReactive, idA)) {
                 eventPacket eP = {"Other ID", idB};
                     eManager.queueEvent(Event("CollisionExit", idA, 1, &eP, globalTime));

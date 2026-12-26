@@ -119,6 +119,12 @@ enum PropertyType {
     // INT
     CurrentFloor,
 
+    // VECTOR2D
+    LastWall,
+
+    // VECTOR2D
+    DesiredDirection,
+
     // Add any entries above this, its a dummy value to reflect how many possible property types there are
     NumberOfProperties
 };
