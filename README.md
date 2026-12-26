@@ -8,6 +8,7 @@ A small 2D multiplayer game engine written in C++17 with SDL3 and ZeroMQ. A mult
 ## Background
 
 This is my rewrite of an engine I first built with two classmates as a semester project for a game engine course at NC State.
+Teammates: Ryan Topol, Alexander Ternstroem
 
 ## Features
 
