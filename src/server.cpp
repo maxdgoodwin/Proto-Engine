@@ -12,6 +12,7 @@
 #include <queue>
 #include <utility>
 #include <random>
+#include <condition_variable>
 #include "typedefs.hpp"
 #include "physics.h"
 #include "properties.hpp"
@@ -361,7 +362,7 @@ void createBarrier(Vector2D pos, Vector2D size) {
         vals.emplace_back(std::pair{PropertyType::Position, pos});
         vals.emplace_back(std::pair{PropertyType::WorldSize, size});
         vals.emplace_back(std::pair{PropertyType::Sprite, 0});
-        vals.emplace_back(std::pair{PropertyType::CollisionLayer, CollisionLayers::One});
+        vals.emplace_back(std::pair{PropertyType::CollisionLayer, int(CollisionLayers::One)});
         vals.emplace_back(std::pair{PropertyType::CollisionMask, CollisionLayers::One});
     createObj(vals.data(), vals.size());
 }

@@ -11,9 +11,8 @@ Properties::Properties(int initLength) : propertyAllocator(sizeof(PropertyValue)
 Properties::~Properties() {
     std::lock_guard<std::mutex> lock(mtx);
     for (CustomAllocator* idAllocator : idAllocators) {
-        idAllocator->~CustomAllocator();
+        delete idAllocator;
     }
-    propertyAllocator.~CustomAllocator();
     propertyRegistry.clear();
     propertyValues.clear();
 }

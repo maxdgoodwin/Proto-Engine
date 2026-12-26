@@ -13,12 +13,12 @@ void EventManager::deferSubscribe(const std::string& eventName, Handler handler,
     deferredSubscriptionQueue.push({{eventName, handler}, ID});
 }
 
-void EventManager::queueEvent(Event& e) {
+void EventManager::queueEvent(const Event& e) {
     std::lock_guard<std::mutex> lock(mtx);
     eventQueue.push(e);
 }
 
-void EventManager::deferQueueEvent(Event& e) {
+void EventManager::deferQueueEvent(const Event& e) {
     std::lock_guard<std::mutex> lock(deferredMtx);
     deferredEventQueue.push(e);
 }

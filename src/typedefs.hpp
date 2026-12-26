@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 #include <cmath>
 
 inline int64_t secondsToNS(float seconds) {

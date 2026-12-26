@@ -78,7 +78,7 @@ void CustomAllocator::freeSlotByAddress(void* address) {
     // Bounds checking and ensure it was actually used
     std::ptrdiff_t byte_diff = reinterpret_cast<const char*>(address) - memory;
     int offset = byte_diff / slotSize;
-    if (address >= memory && address < memory + (slotCount * slotSize) && used[offset] && offset % slotSize == 0) {
+    if (address >= memory && address < memory + (slotCount * slotSize) && used[offset] && byte_diff % slotSize == 0) {
         used[offset] = false;
         if (earliestFreeSlot > offset) {
             earliestFreeSlot = offset;

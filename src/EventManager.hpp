@@ -23,9 +23,9 @@ public:
     */
     void deferSubscribe(const std::string& eventName, Handler handler, int ID);
 
-    void queueEvent(Event& e);
+    void queueEvent(const Event& e);
 
-    void deferQueueEvent(Event& e);
+    void deferQueueEvent(const Event& e);
 
     void unsubscribeObject(int id);
 
