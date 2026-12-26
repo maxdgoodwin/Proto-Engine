@@ -171,8 +171,8 @@ class QuadTree {
                             //checks that the game object has a collision function and that it reacts to the colliding
                             //object's collision layer
                             if (props.PropertyMapContains(PropertyType::CollideReactive, gameObj.first) 
-                            && (props.GetProperty<int>(PropertyType::CollisionMask, gameObj.first) & 
-                            props.GetProperty<int>(PropertyType::CollisionLayer, otherGameObj.first) != 0)) {
+                            && ((props.GetProperty<int>(PropertyType::CollisionMask, gameObj.first) & 
+                            props.GetProperty<int>(PropertyType::CollisionLayer, otherGameObj.first)) != 0)) {
                                 std::vector<eventPacket> eventProperties;
                                 eventProperties.emplace_back(eventPacket{"Other ID", otherGameObj.first});
                                 eventProperties.emplace_back(eventPacket{"Delta Time", dt});
@@ -185,8 +185,8 @@ class QuadTree {
                             }
                             //same here
                             if (props.PropertyMapContains(PropertyType::CollideReactive, otherGameObj.first)
-                            && (props.GetProperty<int>(PropertyType::CollisionMask, otherGameObj.first) & 
-                            props.GetProperty<int>(PropertyType::CollisionLayer, gameObj.first) != 0)) {
+                            && ((props.GetProperty<int>(PropertyType::CollisionMask, otherGameObj.first) & 
+                            props.GetProperty<int>(PropertyType::CollisionLayer, gameObj.first) != 0))) {
                                 std::vector<eventPacket> eventProperties;
                                 eventProperties.emplace_back(eventPacket{"Other ID", gameObj.first});
                                 eventProperties.emplace_back(eventPacket{"Delta Time", dt});

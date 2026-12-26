@@ -346,8 +346,8 @@ int readplayerConnectionData(void * message) {
         vals.emplace_back(std::pair{PropertyType::Sprite, cPack->sprite});
         vals.emplace_back(std::pair{PropertyType::FrameInfo, FrameData{}});
         vals.emplace_back(std::pair{PropertyType::FrameRate, 12});
-        vals.emplace_back(std::pair{PropertyType::CollisionLayer, CollisionLayers::One});
-        vals.emplace_back(std::pair{PropertyType::CollisionMask, CollisionLayers::One});
+        vals.emplace_back(std::pair{PropertyType::CollisionLayer, int(CollisionLayers::One)});
+        vals.emplace_back(std::pair{PropertyType::CollisionMask, int(CollisionLayers::One)});
         vals.emplace_back(std::pair{PropertyType::Health, 10});
         vals.emplace_back(std::pair{PropertyType::CollideReactive, true});
         vals.emplace_back(std::pair{PropertyType::Alive, true});
@@ -363,7 +363,7 @@ void createBarrier(Vector2D pos, Vector2D size) {
         vals.emplace_back(std::pair{PropertyType::WorldSize, size});
         vals.emplace_back(std::pair{PropertyType::Sprite, 0});
         vals.emplace_back(std::pair{PropertyType::CollisionLayer, int(CollisionLayers::One)});
-        vals.emplace_back(std::pair{PropertyType::CollisionMask, CollisionLayers::One});
+        vals.emplace_back(std::pair{PropertyType::CollisionMask, int(CollisionLayers::One)});
     createObj(vals.data(), vals.size());
 }
 
