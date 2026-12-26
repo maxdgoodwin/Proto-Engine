@@ -11,7 +11,6 @@ subscribe for object creation that exists inside of events
 void EventManager::deferSubscribe(const std::string& eventName, Handler handler, int ID) {
     std::lock_guard<std::mutex> lock(deferredMtx);
     deferredSubscriptionQueue.push({{eventName, handler}, ID});
-    deferredMtx.unlock();
 }
 
 void EventManager::queueEvent(Event& e) {

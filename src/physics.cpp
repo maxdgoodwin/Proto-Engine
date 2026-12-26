@@ -44,8 +44,8 @@ bool Physics::collisionCheck(Vector2D posA, Vector2D posB, Vector2D sizeA, Vecto
     return aMinX <= bMaxX && aMaxX >= bMinX && aMinY >= bMaxY && aMaxY <= bMinY;
 }
 
-uint32_t splitThreshold;
-uint32_t maxBranchDepth;
+uint32_t splitThreshold = 4;
+uint32_t maxBranchDepth = 10;
 
 class QuadTree {
     private:
@@ -214,6 +214,9 @@ void Physics::removeObject(int id) {
     for (auto it = lastFrameCollisionPairs.begin(); it != lastFrameCollisionPairs.end(); ) {
         if (getPairKeyVal(true, *it) == id || getPairKeyVal(false, *it) == id) {
             it = lastFrameCollisionPairs.erase(it);
+        }
+        else {
+            it++;
         }
     }
 }

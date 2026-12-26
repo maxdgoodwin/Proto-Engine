@@ -26,7 +26,7 @@ class Event {
         //the parameters of this event
         std::unordered_map<std::string, PropertyValue> parameters;
 
-        Event::Event(std::string eName, int id, int paramNum, eventPacket *eventPacks, int64_t time);
+        Event(std::string eName, int id, int paramNum, eventPacket *eventPacks, int64_t time);
 
         bool operator<(const Event& other) const {
             return this->timeNS > other.timeNS;
