@@ -79,8 +79,6 @@ void playerCollision(Event e) {
         
     }
     else {
-        std::cout << "desired direction: " << props.GetProperty<Vector2D>(PropertyType::DesiredDirection, id).x
-        << ", " << props.GetProperty<Vector2D>(PropertyType::DesiredDirection, id).y << std::endl;
         Vector2D vel = props.GetProperty<Vector2D>(PropertyType::Velocity, id);
         Vector2D size = props.GetProperty<Vector2D>(PropertyType::WorldSize, id);
         Vector2D prevPos = std::get<Vector2D>(e.parameters["PrevPos"]);
@@ -123,8 +121,6 @@ void playerCollision(Event e) {
         }
         Vector2D xIntersection = prevPos + vel * xIntersectTime;
         Vector2D yIntersection = prevPos + vel * yIntersectTime;
-        std::cout << "x intersect time: " << xIntersectTime << ", " << dt << std::endl;
-        std::cout << "y intersect time: " << yIntersectTime << ", " << dt << std::endl;
         bool xIntersects = (vel.x != 0.0f) && (xIntersectTime >= -0.025f && xIntersectTime <= dt + 0.025) &&
                 (xIntersection.y + size.y > otherPos.y && xIntersection.y < otherPos.y + otherSize.y);
         bool yIntersects = (vel.y != 0.0f) && (yIntersectTime >= -0.025f && yIntersectTime <= dt + 0.025) &&
@@ -135,18 +131,15 @@ void playerCollision(Event e) {
             props.SetProperty(PropertyType::Velocity, id, Vector2D{0.0f, vel.y});
             props.SetProperty(PropertyType::MovedLastFrame, id, true);
             Physics::clearACollision(id, otherID);
-            std::cout << "new pos: " << props.GetProperty<Vector2D>(PropertyType::Position, id).x << ", " << props.GetProperty<Vector2D>(PropertyType::Position, id).y << std::endl;
         } else if (yIntersects) {
             float push = (vel.y > 0) ? -epsilon : epsilon;
             props.SetProperty(PropertyType::Velocity, id, Vector2D{vel.x, 0.0f});
             if (vel.y > 0) {
                 props.SetProperty(PropertyType::CurrentFloor, id, otherID);
                 props.SetProperty(PropertyType::Position, id, Vector2D{prevPos.x + vel.x * float(dt), otherPos.y - size.y});
-                std::cout << "floor collision" << std::endl;
             }
             else {
                 props.SetProperty(PropertyType::Position, id, Vector2D{prevPos.x + vel.x * float(dt), yIntersection.y + push});
-                std::cout << "ceiling collision" << std::endl;
             }
             props.SetProperty(PropertyType::MovedLastFrame, id, true);
         }
@@ -188,9 +181,7 @@ void playerCollisionExit(Event e) {
     int otherID = std::get<int>(e.parameters["Other ID"]);
     if (props.GetProperty<int>(PropertyType::CurrentFloor, id) == otherID) {
         props.SetProperty(PropertyType::CurrentFloor, id, -1);
-        std::cout << "lost floor" << std::endl;
     }
-    std::cout << "exited" << std::endl;
 }
 
 void playerPhysicsUpdate(Event e) {
@@ -316,7 +307,6 @@ int createObj(std::pair<PropertyType, PropertyValue>* propList, int propertyNum,
             eventManager.subscribe(subData[i].eventName, subData[i].handlerFunction, createdId);
         }
     }
-    std::cout << createdId << std::endl;
     return createdId;
 }
 
@@ -574,8 +564,6 @@ void deleteWaitingObjects() {
         if (!running) {
             break;
         }
-
-        std::cout << "deleting" << std::endl;
         while (!objectsWaitingOnDeletion.empty()) {
             int ID = objectsWaitingOnDeletion.front();
             eventManager.unsubscribeObject(ID);
@@ -584,7 +572,6 @@ void deleteWaitingObjects() {
             objectsWaitingOnDeletion.pop();
         }
         deletedObjects.notify_all();
-        std::cout << "deleted" << std::endl;
     }
 }
 

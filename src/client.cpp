@@ -21,7 +21,6 @@ int id;
 uint64_t timeDifference;
 
 void renderEntities(SDL_Renderer * renderer, objectRenderData *renderArray, int length) {
-    //std::cout << length << std::endl;
     int clientIdx = 0;
     SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
     for (int i = 0; i < length; i++) {
