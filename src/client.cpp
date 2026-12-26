@@ -1,4 +1,3 @@
-#pragma once
 #include <zmq.hpp>
 #include <SDL3_image/SDL_image.h>
 #include <iostream>

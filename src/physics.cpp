@@ -186,7 +186,7 @@ class QuadTree {
                             //same here
                             if (props.PropertyMapContains(PropertyType::CollideReactive, otherGameObj.first)
                             && ((props.GetProperty<int>(PropertyType::CollisionMask, otherGameObj.first) & 
-                            props.GetProperty<int>(PropertyType::CollisionLayer, gameObj.first) != 0))) {
+                            props.GetProperty<int>(PropertyType::CollisionLayer, gameObj.first)) != 0)) {
                                 std::vector<eventPacket> eventProperties;
                                 eventProperties.emplace_back(eventPacket{"Other ID", gameObj.first});
                                 eventProperties.emplace_back(eventPacket{"Delta Time", dt});
