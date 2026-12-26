@@ -2,7 +2,8 @@
 
 A small 2D multiplayer game engine written in C++17 with SDL3 and ZeroMQ. A multithreaded server runs the physics, events, and game state. Each client sends its input to the server and draws the world it gets back.
 
-<!-- put gif here -->
+<!-- put gif here --><img width="800" height="452" alt="proto gameplay gif" src="https://github.com/user-attachments/assets/d989bc5f-3b09-471d-8c0d-e51c51f97570" />
+
 
 ## Background
 
