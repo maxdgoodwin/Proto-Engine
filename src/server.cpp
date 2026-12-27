@@ -583,17 +583,16 @@ int main() {
     }
     running = true;
     std::thread deletionThread(deleteWaitingObjects);
-    deletionThread.detach();
     global.setScale(1.0);
     std::thread eventThread(eventWorker);
-    eventThread.detach();
     //start up the physics thread
     std::thread physicsThread(physicsWorker);
-    physicsThread.detach();
     // Create the context with appropriate number of threads
     zmq::context_t context(1);
     // Create a req-rep socket for communication
     zmq::socket_t responder(context, zmq::socket_type::rep);
+    responder.set(zmq::sockopt::rcvtimeo, 200);
+    responder.set(zmq::sockopt::linger, 0);
     // port number for connecting clients
     int portNumber = 5555;
     // Bind the socket to a local host port(same as client's)
@@ -604,10 +603,20 @@ int main() {
     createBarrier({700, 800}, {200, 200});
     
     while (running) {
+        zmq::message_t message;
+        try {
+            auto recv = responder.recv(message, zmq::recv_flags::none);
+            if (!recv || !running) {
+                continue;
+            }
+        } catch (const zmq::error_t& e) {
+            if (e.num() == EINTR || e.num() == ETERM || !running) {
+                break;
+            }
+            throw;
+        }
         // increase port number for each worker
         portNumber++;
-        zmq::message_t message;
-        responder.recv(message, zmq::recv_flags::none);
         // create entity from join info
         std::unique_lock<std::mutex> lock(mtx);
         deletedObjects.wait(lock, [] { return objectsWaitingOnDeletion.empty() || !running;});
