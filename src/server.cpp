@@ -274,7 +274,7 @@ void releasedUpMovement(Event e) {
     int id = e.raiserID;
     Vector2D& desiredMove = props.GetProperty<Vector2D>(PropertyType::DesiredDirection, id);
     desiredMove.y = 0;
-    if (desiredMove.y == 0) {
+    if (desiredMove.y == 0 && desiredMove.x == 0) {
         std::vector<eventPacket> eventProperties;
         eventProperties.emplace_back(eventPacket{"New Animation", 0});
         eventProperties.emplace_back(eventPacket{"Flipped Sprite", 2});
