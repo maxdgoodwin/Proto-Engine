@@ -20,10 +20,27 @@ int id;
 uint64_t timeDifference;
 
 void renderEntities(SDL_Renderer * renderer, objectRenderData *renderArray, int length) {
-    int clientIdx = 0;
+    Vector2D playerPos;
+    int bottomIdx = 0;
+    int topIdx = length - 1;
+    int clientIdx = -1;
+
+    while (bottomIdx <= topIdx) {
+        int mid = bottomIdx + (topIdx - bottomIdx) / 2;
+        if (renderArray[mid].id == id) {
+            clientIdx = mid;
+            break;
+        } else if (renderArray[mid].id < id) {
+            bottomIdx = mid + 1;
+        } else {
+            topIdx = mid - 1;
+        }
+    }
+    playerPos = renderArray[clientIdx].position;
+    std::cout << playerPos.x << ", " << playerPos.y << std::endl;
     SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
     for (int i = 0; i < length; i++) {
-        if(renderArray[i].id != id) {
+        if (renderArray[i].id != id) {
             if (renderArray[i].sprite > 0) {
                 auto pos = renderArray[i].position;
                 auto sprite = renderArray[i].sprite;
@@ -43,8 +60,8 @@ void renderEntities(SDL_Renderer * renderer, objectRenderData *renderArray, int 
                 };
 
                 SDL_FRect dstRect = { /* x(position), y(position), width, height */ 
-                    pos.x, // where is the sprite position in the window
-                    pos.y, 
+                    pos.x - playerPos.x + (WINDOW_WIDTH / 2), // where is the sprite position in the window
+                    pos.y - playerPos.y + (WINDOW_HEIGHT / 2),
                     (float)worldW, 
                     (float)worldH 
                 };
@@ -61,12 +78,11 @@ void renderEntities(SDL_Renderer * renderer, objectRenderData *renderArray, int 
             }
             else {
                 //handle rendered but spriteless objects
-                SDL_FRect whiteRect = {renderArray[i].position.x, renderArray[i].position.y, renderArray[i].size.x, renderArray[i].size.y};
+                SDL_FRect whiteRect = {renderArray[i].position.x - playerPos.x + (WINDOW_WIDTH / 2)
+                    , renderArray[i].position.y - playerPos.y + (WINDOW_HEIGHT / 2), 
+                    renderArray[i].size.x, renderArray[i].size.y};
                 SDL_RenderFillRect(renderer, &whiteRect);
             }
-        }
-        else {
-            clientIdx = i;
         }
     }
     // always render the clients entity above other entities
@@ -87,8 +103,8 @@ void renderEntities(SDL_Renderer * renderer, objectRenderData *renderArray, int 
     };
 
     SDL_FRect dstRect = { /* x(position), y(position), width, height */ 
-        pos.x, // where is the sprite position in the window
-        pos.y, 
+        WINDOW_WIDTH / 2, // where is the sprite position in the window
+        WINDOW_HEIGHT / 2,
         (float)worldW, 
         (float)worldH 
     };

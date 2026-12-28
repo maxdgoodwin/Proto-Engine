@@ -204,7 +204,7 @@ class QuadTree {
         }
 };
 
-QuadTree collisionQuadTreeRoot(0, Vector2D{0, 0}, Vector2D{1920, 1080});
+QuadTree collisionQuadTreeRoot(0, Vector2D{-1000, -500}, Vector2D{3920, 2080});
 
 void Physics::clearACollision(int idA, int idB) {
     lastFrameCollisionPairs.erase(makePairKey(idA, idB));
